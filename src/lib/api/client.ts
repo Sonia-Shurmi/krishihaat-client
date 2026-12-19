@@ -13,7 +13,7 @@ export class ApiRequestError extends Error {
   }
 }
 
-type ApiClientOptions = RequestInit & {
+export type ApiClientOptions = RequestInit & {
   auth?: boolean;
   token?: string | null;
 };

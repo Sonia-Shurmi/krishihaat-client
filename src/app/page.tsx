@@ -1,69 +1,77 @@
-import Image from "next/image";
+﻿import Link from "next/link";
+import { ArrowRight, Leaf, ShieldCheck, Tractor, Truck } from "lucide-react";
+import { Container } from "@/components/layout/container";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+
+const highlights = [
+  {
+    icon: Tractor,
+    title: "Real harvest batches",
+    text: "Farm operators list upcoming harvests with clear quantity, date, and price.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Trusted pre-orders",
+    text: "Orders are tied to real stock and verified payment before confirmation.",
+  },
+  {
+    icon: Truck,
+    title: "Farm to home flow",
+    text: "Track batch progress from open harvest to dispatch and delivery.",
+  },
+];
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <main>
+      <section className="relative overflow-hidden border-b border-border/60">
+        <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_15%_20%,color-mix(in_oklch,var(--harvest)_28%,transparent),transparent_35%),radial-gradient(circle_at_85%_15%,color-mix(in_oklch,var(--primary)_18%,transparent),transparent_30%),linear-gradient(180deg,color-mix(in_oklch,var(--secondary)_65%,white)_0%,var(--background)_100%)]" />
+        <Container className="grid gap-10 py-16 sm:py-20 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+          <div>
+            <p className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-white/70 px-3 py-1 text-[11px] font-semibold tracking-[0.18em] text-primary uppercase">
+              <Leaf className="size-3.5" />
+              Farm-to-home marketplace
+            </p>
+            <h1 className="mt-5 max-w-2xl font-serif text-4xl font-semibold tracking-tight text-balance text-foreground sm:text-5xl lg:text-6xl">
+              Fresh harvests, reserved before they leave the field.
+            </h1>
+            <p className="mt-5 max-w-xl text-base leading-8 text-muted-foreground sm:text-lg">
+              KrishiHaat connects local farm operators and buyers through transparent harvest batches.
+              The next pages will bring listings, orders, and dashboards on top of this foundation.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Button nativeButton={false} render={<Link href="/harvests" />} size="lg">
+                Browse harvests
+                <ArrowRight data-icon="inline-end" />
+              </Button>
+              <Button variant="outline" nativeButton={false} render={<Link href="/register" />} size="lg">
+                Create account
+              </Button>
+            </div>
+          </div>
+
+          <Card className="border-primary/10 bg-card/80 shadow-sm backdrop-blur">
+            <CardContent className="p-6 sm:p-8">
+              <p className="text-sm font-medium text-primary">Foundation ready</p>
+              <h2 className="mt-2 font-serif text-2xl font-semibold text-foreground">Built for the full KrishiHaat flow</h2>
+              <div className="mt-6 space-y-4">
+                {highlights.map((item) => (
+                  <div key={item.title} className="flex gap-4 rounded-2xl border border-border/70 bg-background/70 p-4">
+                    <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                      <item.icon className="size-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-foreground">{item.title}</h3>
+                      <p className="mt-1 text-sm leading-6 text-muted-foreground">{item.text}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </Container>
+      </section>
+    </main>
   );
 }

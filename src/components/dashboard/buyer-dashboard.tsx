@@ -60,6 +60,7 @@ export function BuyerDashboard({ view = "all" }: { view?: BuyerView }) {
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [assistantError, setAssistantError] = useState<string | null>(null);
+  const [orderStatusFilter, setOrderStatusFilter] = useState<string>("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -140,6 +141,7 @@ export function BuyerDashboard({ view = "all" }: { view?: BuyerView }) {
   };
 
   const show = (section: Exclude<BuyerView, "all">) => view === "all" || view === section;
+  const visibleOrders = orderStatusFilter ? orders.filter((order) => order.status === orderStatusFilter) : orders;
 
   if (loading) return <LoadingState label="Loading your buyer workspace..." />;
   if (loadError) return <ErrorState message={loadError} onRetry={() => setReloadKey((value) => value + 1)} />;
@@ -166,12 +168,23 @@ export function BuyerDashboard({ view = "all" }: { view?: BuyerView }) {
       </section> : null}
 
       {show("orders") ? <section id="orders" className="scroll-mt-24">
-        <div className="flex items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div><h2 className="font-serif text-2xl font-semibold text-foreground">My orders</h2><p className="mt-1 text-sm text-muted-foreground">Payment status is confirmed by the server, not by the payment redirect.</p></div>
-          <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/batches" />}>Browse batches</Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <select aria-label="Filter orders by status" className="h-9 rounded-lg border border-input bg-background px-3 text-sm" value={orderStatusFilter} onChange={(event) => setOrderStatusFilter(event.target.value)}>
+              <option value="">All statuses</option>
+              <option value="pending">Pending</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="dispatched">Dispatched</option>
+              <option value="delivered">Delivered</option>
+              <option value="failed">Failed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+            <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/batches" />}>Browse batches</Button>
+          </div>
         </div>
         <div className="mt-4 space-y-3">
-          {orders.length ? orders.map((order) => (
+          {visibleOrders.length ? visibleOrders.map((order) => (
             <Card key={order._id} className="gap-0 border-border/70 bg-card/90 shadow-sm">
               <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
                 <div className="min-w-0">
@@ -191,7 +204,7 @@ export function BuyerDashboard({ view = "all" }: { view?: BuyerView }) {
                 </div>
               </CardContent>
             </Card>
-          )) : <EmptyState title="No orders yet" description="Browse open harvest batches to reserve your first order." action={<Button nativeButton={false} render={<Link href="/batches" />}>Browse harvests</Button>} />}
+          )) : <EmptyState title={orderStatusFilter ? "No matching orders" : "No orders yet"} description={orderStatusFilter ? "Try a different order status." : "Browse open harvest batches to reserve your first order."} action={<Button nativeButton={false} render={<Link href="/batches" />}>Browse harvests</Button>} />}
         </div>
       </section> : null}
 

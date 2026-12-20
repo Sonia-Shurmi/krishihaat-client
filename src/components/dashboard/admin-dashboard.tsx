@@ -54,6 +54,7 @@ export function AdminDashboard({ view = "all" }: { view?: AdminView }) {
   const { success, error: showError } = useToast();
   const [overview, setOverview] = useState<AdminOverview>(emptyOverview);
   const [users, setUsers] = useState<AuthUser[]>([]);
+  const [allUsers, setAllUsers] = useState<AuthUser[]>([]);
   const [crops, setCrops] = useState<Crop[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
@@ -67,20 +68,25 @@ export function AdminDashboard({ view = "all" }: { view?: AdminView }) {
   const [savingCrop, setSavingCrop] = useState(false);
   const [busyUser, setBusyUser] = useState<string | null>(null);
   const [userSearch, setUserSearch] = useState("");
+  const [userRoleFilter, setUserRoleFilter] = useState<string>("");
+  const [batchStatusFilter, setBatchStatusFilter] = useState<string>("");
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState<string>("");
 
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const [nextOverview, nextUsers, nextCrops, nextBatches, nextPayments] = await Promise.all([
+      const [nextOverview, nextUsers, nextAllUsers, nextCrops, nextBatches, nextPayments] = await Promise.all([
         getAdminOverview(),
+        getAdminUsers(userRoleFilter || undefined),
         getAdminUsers(),
         getAdminCrops(),
-        getAdminBatches(),
-        getAdminPayments(),
+        getAdminBatches(batchStatusFilter || undefined),
+        getAdminPayments(paymentStatusFilter || undefined),
       ]);
       setOverview(nextOverview);
       setUsers(nextUsers);
+      setAllUsers(nextAllUsers);
       setCrops(nextCrops);
       setBatches(nextBatches);
       setPayments(nextPayments);
@@ -89,7 +95,7 @@ export function AdminDashboard({ view = "all" }: { view?: AdminView }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [batchStatusFilter, paymentStatusFilter, userRoleFilter]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
@@ -172,7 +178,7 @@ export function AdminDashboard({ view = "all" }: { view?: AdminView }) {
     const query = userSearch.trim().toLowerCase();
     return !query || user.name.toLowerCase().includes(query) || user.email.toLowerCase().includes(query);
   });
-  const pendingOperators = users.filter(
+  const pendingOperators = allUsers.filter(
     (user) => user.role === "operator" && getOperatorStatus(user) === "pending",
   );
   const maxStatusCount = Math.max(1, ...overview.charts.batchesByStatus.map((row) => row.count));
@@ -298,7 +304,18 @@ export function AdminDashboard({ view = "all" }: { view?: AdminView }) {
       </section> : null}
 
       {(view === "all" || view === "users") ? <section id="users" className="scroll-mt-24 space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-serif text-2xl font-semibold text-foreground">Users and operators</h2><p className="mt-1 text-sm text-muted-foreground">Review application decisions and account roles. Pending applications can be reviewed above.</p></div><Input className="max-w-sm" value={userSearch} onChange={(event) => setUserSearch(event.target.value)} placeholder="Search name or email" aria-label="Search users" /></div>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div><h2 className="font-serif text-2xl font-semibold text-foreground">Users and operators</h2><p className="mt-1 text-sm text-muted-foreground">Review application decisions and account roles. Pending applications can be reviewed above.</p></div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select className="h-9 rounded-lg border border-input bg-background px-3 text-sm" aria-label="Filter users by role" value={userRoleFilter} onChange={(event) => setUserRoleFilter(event.target.value)}>
+              <option value="">All roles</option>
+              <option value="user">Buyer</option>
+              <option value="operator">Operator</option>
+              <option value="admin">Admin</option>
+            </select>
+            <Input className="max-w-sm" value={userSearch} onChange={(event) => setUserSearch(event.target.value)} placeholder="Search name or email" aria-label="Search users" />
+          </div>
+        </div>
         <div className="overflow-x-auto rounded-xl border border-border/70 bg-card/90">
           {visibleUsers.length ? <table className="w-full min-w-[720px] text-left text-sm"><thead className="border-b border-border/70 bg-muted/40 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Account</th><th className="px-4 py-3">Role</th><th className="px-4 py-3">District</th><th className="px-4 py-3">Verification</th><th className="px-4 py-3">Action</th></tr></thead><tbody>{visibleUsers.map((user) => {
             const status = user.role === "operator" ? getOperatorStatus(user) : null;
@@ -308,14 +325,34 @@ export function AdminDashboard({ view = "all" }: { view?: AdminView }) {
       </section> : null}
 
       {show("batches") ? <section id="batches" className="scroll-mt-24 space-y-4">
-        <div><h2 className="font-serif text-2xl font-semibold text-foreground">All harvest batches</h2><p className="mt-1 text-sm text-muted-foreground">Read-only oversight of public and completed batch listings.</p></div>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div><h2 className="font-serif text-2xl font-semibold text-foreground">All harvest batches</h2><p className="mt-1 text-sm text-muted-foreground">Read-only oversight of public and completed batch listings.</p></div>
+          <select className="h-9 rounded-lg border border-input bg-background px-3 text-sm" aria-label="Filter batches by status" value={batchStatusFilter} onChange={(event) => setBatchStatusFilter(event.target.value)}>
+            <option value="">All statuses</option>
+            <option value="open">Open</option>
+            <option value="dispatched">Dispatched</option>
+            <option value="delivered">Delivered</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
         <div className="overflow-x-auto rounded-xl border border-border/70 bg-card/90">
           {batches.length ? <table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-border/70 bg-muted/40 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Batch</th><th className="px-4 py-3">Farm</th><th className="px-4 py-3">District</th><th className="px-4 py-3">Stock</th><th className="px-4 py-3">Harvest</th><th className="px-4 py-3">Status</th></tr></thead><tbody>{batches.map((batch) => <tr key={batch._id} className="border-b border-border/50 last:border-0"><td className="px-4 py-3"><span className="font-medium">{batch.title}</span><span className="block text-xs text-muted-foreground">{batch.cropName}</span></td><td className="px-4 py-3">{batch.farmName}</td><td className="px-4 py-3">{batch.district}</td><td className="px-4 py-3">{batch.availableKg}/{batch.totalKg} kg</td><td className="px-4 py-3">{formatDate(batch.harvestDate)}</td><td className="px-4 py-3"><StatusBadge status={batch.status} /></td></tr>)}</tbody></table> : <p className="p-5 text-sm text-muted-foreground">No batches have been published.</p>}
         </div>
       </section> : null}
 
       {(view === "all" || view === "transactions") ? <section id="payments" className="scroll-mt-24 space-y-4">
-        <div><h2 className="font-serif text-2xl font-semibold text-foreground">Payment records</h2><p className="mt-1 text-sm text-muted-foreground">Revenue totals include only validated payment records.</p></div>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div><h2 className="font-serif text-2xl font-semibold text-foreground">Payment records</h2><p className="mt-1 text-sm text-muted-foreground">Revenue totals include only validated payment records.</p></div>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm font-medium text-foreground">Valid revenue: {formatBdt(overview.totalRevenue)}</span>
+            <select className="h-9 rounded-lg border border-input bg-background px-3 text-sm" aria-label="Filter transactions by status" value={paymentStatusFilter} onChange={(event) => setPaymentStatusFilter(event.target.value)}>
+              <option value="">All statuses</option>
+              <option value="VALID">Valid</option>
+              <option value="FAILED">Failed</option>
+              <option value="CANCELLED">Cancelled</option>
+            </select>
+          </div>
+        </div>
         <div className="overflow-x-auto rounded-xl border border-border/70 bg-card/90">
           {payments.length ? <table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-border/70 bg-muted/40 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Transaction</th><th className="px-4 py-3">Buyer</th><th className="px-4 py-3">Crop</th><th className="px-4 py-3">Provider</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Status</th></tr></thead><tbody>{payments.map((payment) => {
             const demoOnly = payment.demoOnly || payment.tranId.startsWith("KH-SEED-");

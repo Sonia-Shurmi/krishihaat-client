@@ -43,7 +43,9 @@ function Metric({ label, value, icon: Icon }: { label: string; value: string; ic
   );
 }
 
-export function BuyerDashboard() {
+export type BuyerView = "all" | "overview" | "orders" | "payments" | "assistant" | "profile";
+
+export function BuyerDashboard({ view = "all" }: { view?: BuyerView }) {
   const { success, error: showError } = useToast();
   const [overview, setOverview] = useState<BuyerOverview>(EMPTY_OVERVIEW);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -137,12 +139,14 @@ export function BuyerDashboard() {
     }
   };
 
+  const show = (section: Exclude<BuyerView, "all">) => view === "all" || view === section;
+
   if (loading) return <LoadingState label="Loading your buyer workspace..." />;
   if (loadError) return <ErrorState message={loadError} onRetry={() => setReloadKey((value) => value + 1)} />;
 
   return (
     <div className="space-y-7">
-      <section id="overview" className="scroll-mt-24">
+      {show("overview") ? <section id="overview" className="scroll-mt-24">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs font-semibold tracking-[0.18em] text-primary uppercase">Buyer workspace</p>
@@ -159,9 +163,9 @@ export function BuyerDashboard() {
           <Metric label="Quantity purchased" value={`${overview.totalKgPurchased} kg`} icon={MapPin} />
           <Metric label="Total spent" value={formatBdt(overview.totalSpent)} icon={Wallet} />
         </div>
-      </section>
+      </section> : null}
 
-      <section id="orders" className="scroll-mt-24">
+      {show("orders") ? <section id="orders" className="scroll-mt-24">
         <div className="flex items-end justify-between gap-3">
           <div><h2 className="font-serif text-2xl font-semibold text-foreground">My orders</h2><p className="mt-1 text-sm text-muted-foreground">Payment status is confirmed by the server, not by the payment redirect.</p></div>
           <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/batches" />}>Browse batches</Button>
@@ -189,9 +193,9 @@ export function BuyerDashboard() {
             </Card>
           )) : <EmptyState title="No orders yet" description="Browse open harvest batches to reserve your first order." action={<Button nativeButton={false} render={<Link href="/batches" />}>Browse harvests</Button>} />}
         </div>
-      </section>
+      </section> : null}
 
-      <section className="scroll-mt-24">
+      {show("payments") ? <section className="scroll-mt-24">
         <h2 className="font-serif text-2xl font-semibold text-foreground">Payment history</h2>
         <div className="mt-4 overflow-x-auto rounded-xl border border-border/70 bg-card/90">
           {payments.length ? (
@@ -204,9 +208,9 @@ export function BuyerDashboard() {
             </table>
           ) : <p className="p-5 text-sm text-muted-foreground">Payment attempts will appear here.</p>}
         </div>
-      </section>
+      </section> : null}
 
-      <section id="assistant" className="scroll-mt-24">
+      {show("assistant") ? <section id="assistant" className="scroll-mt-24">
         <div className="flex items-start gap-3"><span className="rounded-xl bg-primary/10 p-2.5 text-primary"><Bot className="size-5" /></span><div><h2 className="font-serif text-2xl font-semibold text-foreground">Harvest assistant</h2><p className="mt-1 text-sm text-muted-foreground">Ask about crops and currently open batches. Answers use current platform data.</p></div></div>
         <Card className="mt-4 gap-0 border-border/70 bg-card/90 shadow-sm">
           <CardContent className="p-4 sm:p-5">
@@ -225,9 +229,9 @@ export function BuyerDashboard() {
             </form>
           </CardContent>
         </Card>
-      </section>
+      </section> : null}
 
-      <section id="profile" className="scroll-mt-24">
+      {show("profile") ? <section id="profile" className="scroll-mt-24">
         <div className="flex items-start gap-3"><span className="rounded-xl bg-primary/10 p-2.5 text-primary"><PencilLine className="size-5" /></span><div><h2 className="font-serif text-2xl font-semibold text-foreground">Delivery profile</h2><p className="mt-1 text-sm text-muted-foreground">Update the details used to prefill future orders.</p></div></div>
         {profile ? (
           <Card className="mt-4 gap-0 border-border/70 bg-card/90 shadow-sm">
@@ -242,7 +246,7 @@ export function BuyerDashboard() {
             </CardContent>
           </Card>
         ) : null}
-      </section>
+      </section> : null}
     </div>
   );
 }

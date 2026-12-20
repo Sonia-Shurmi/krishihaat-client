@@ -25,22 +25,25 @@ type DashboardLink = { href: string; label: string; icon: typeof LayoutDashboard
 const linksByRole: Record<UserRole, DashboardLink[]> = {
   user: [
     { href: "/dashboard/user", label: "Overview", icon: LayoutDashboard },
-    { href: "/dashboard/user#orders", label: "My orders", icon: Package },
+    { href: "/dashboard/user/orders", label: "My orders", icon: Package },
+    { href: "/dashboard/user/payments", label: "Payment history", icon: Wallet },
     { href: "/dashboard/user#assistant", label: "Harvest assistant", icon: Sprout },
-    { href: "/dashboard/user#profile", label: "Profile", icon: Users },
+    { href: "/dashboard/profile", label: "Profile", icon: Users },
   ],
   operator: [
     { href: "/dashboard/operator", label: "Overview", icon: LayoutDashboard },
-    { href: "/dashboard/operator#batches", label: "My batches", icon: Package },
+    { href: "/dashboard/operator/add-batch", label: "Add batch", icon: Sprout },
+    { href: "/dashboard/operator/my-batches", label: "My batches", icon: Package },
     { href: "/dashboard/operator#orders", label: "Orders", icon: Wallet },
-    { href: "/dashboard/operator#profile", label: "Farm profile", icon: Users },
+    { href: "/dashboard/profile", label: "Farm profile", icon: Users },
   ],
   admin: [
     { href: "/dashboard/admin", label: "Overview", icon: LayoutDashboard },
-    { href: "/dashboard/admin#crops", label: "Crops", icon: Sprout },
-    { href: "/dashboard/admin#users", label: "Users", icon: Users },
-    { href: "/dashboard/admin#batches", label: "Batches", icon: Package },
-    { href: "/dashboard/admin#payments", label: "Payments", icon: Wallet },
+    { href: "/dashboard/admin/crops", label: "Crops", icon: Sprout },
+    { href: "/dashboard/admin/users", label: "Users", icon: Users },
+    { href: "/dashboard/admin/batches", label: "Batches", icon: Package },
+    { href: "/dashboard/admin/transactions", label: "Transactions", icon: Wallet },
+    { href: "/dashboard/profile", label: "Profile", icon: Users },
   ],
 };
 
@@ -98,8 +101,10 @@ export function DashboardShell({ role, children }: { role: UserRole; children: R
       <div className="mx-auto grid max-w-[1600px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:px-8">
         <nav aria-label="Dashboard" className="flex gap-2 overflow-x-auto lg:block lg:space-y-1">
           {linksByRole[role].map(({ href, label, icon: Icon }) => {
-            const linkPath = href.split("#")[0];
-            const active = pathname === linkPath && href === getDashboardPath(role);
+            const overviewPath = getDashboardPath(role);
+            const active = href === overviewPath
+              ? pathname === overviewPath
+              : !href.includes("#") && pathname === href;
             return (
               <Link
                 key={href}

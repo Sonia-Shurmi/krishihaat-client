@@ -144,7 +144,9 @@ function Stat({ label, value }: { label: string; value: string }) {
   return <Card className="gap-0 border-border/70 bg-card/90 shadow-sm"><CardContent className="p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-serif text-2xl font-semibold text-foreground">{value}</p></CardContent></Card>;
 }
 
-export function OperatorDashboard() {
+export type OperatorView = "all" | "overview" | "add-batch" | "my-batches" | "profile";
+
+export function OperatorDashboard({ view = "all", focusBatchId }: { view?: OperatorView; focusBatchId?: string }) {
   const { user } = useAuth();
   const { success, error: showError } = useToast();
   const [overview, setOverview] = useState<OperatorOverview>(EMPTY_OVERVIEW);
@@ -178,12 +180,16 @@ export function OperatorDashboard() {
       setBatches(nextBatches);
       setCrops(nextCrops);
       setProfile(nextProfile);
+      if (focusBatchId && nextBatches.some((batch) => batch._id === focusBatchId)) {
+        const result = await getBatchOrders(focusBatchId);
+        setOrdersByBatch((current) => ({ ...current, [focusBatchId]: result }));
+      }
     } catch (caught) {
       setLoadError(caught instanceof Error ? caught.message : "Could not load your operator workspace.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [focusBatchId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
@@ -291,13 +297,15 @@ export function OperatorDashboard() {
   };
 
   const districtOptions = useMemo(() => BANGLADESH_DISTRICTS, []);
+  const show = (section: Exclude<OperatorView, "all">) => view === "all" || view === section;
+  const visibleBatches = focusBatchId ? batches.filter((batch) => batch._id === focusBatchId) : batches;
 
   if (loading) return <LoadingState label="Loading your farm workspace..." />;
   if (loadError) return <ErrorState message={loadError} onRetry={() => setReloadKey((value) => value + 1)} />;
 
   return (
     <div className="space-y-7">
-      <section id="overview" className="scroll-mt-24">
+      {show("overview") ? <section id="overview" className="scroll-mt-24">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><p className="text-xs font-semibold tracking-[0.18em] text-primary uppercase">Farm workspace</p><h1 className="mt-2 font-serif text-3xl font-semibold text-foreground">Manage your harvests</h1><p className="mt-2 text-sm text-muted-foreground">Publish open batches and track orders from your farm.</p></div>
           <Button variant="outline" size="sm" onClick={() => setReloadKey((value) => value + 1)}><RefreshCw data-icon="inline-start" />Refresh</Button>
@@ -309,16 +317,16 @@ export function OperatorDashboard() {
           <Stat label="Validated revenue" value={formatBdt(overview.totalRevenue)} />
         </div>
         {!verified ? <div role="status" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"><strong>Admin verification required.</strong> You can view this workspace, but batch publishing and changes stay disabled until your operator account is verified.</div> : null}
-      </section>
+      </section> : null}
 
       <section id="batches" className="scroll-mt-24 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="font-serif text-2xl font-semibold text-foreground">My batches</h2><p className="mt-1 text-sm text-muted-foreground">Only open batches can be edited; status transitions are enforced by the API.</p></div>
-          {verified ? <Button onClick={() => { setShowCreate((value) => !value); setEditingId(null); setDraft(blankDraft()); }}><Plus data-icon="inline-start" />New batch</Button> : null}
+          <div><h2 className="font-serif text-2xl font-semibold text-foreground">{view === "add-batch" ? "Add a harvest batch" : "My batches"}</h2><p className="mt-1 text-sm text-muted-foreground">Only open batches can be edited; status transitions are enforced by the API.</p></div>
+          {verified && view !== "add-batch" ? <Button onClick={() => { setShowCreate((value) => !value); setEditingId(null); setDraft(blankDraft()); }}><Plus data-icon="inline-start" />New batch</Button> : null}
         </div>
-        {showCreate && verified ? <BatchForm draft={draft} setDraft={setDraft} crops={crops} saving={saving} onSubmit={saveBatch} onCancel={() => setShowCreate(false)} editing={false} /> : null}
+        {(view === "add-batch" || (view === "all" && showCreate)) && verified ? <BatchForm draft={draft} setDraft={setDraft} crops={crops} saving={saving} onSubmit={saveBatch} onCancel={() => setShowCreate(false)} editing={false} /> : null}
         {editingId ? <BatchForm draft={draft} setDraft={setDraft} crops={crops} saving={saving} onSubmit={saveBatch} onCancel={() => { setEditingId(null); setDraft(blankDraft()); }} editing currentBatch={batches.find((batch) => batch._id === editingId)} /> : null}
-        {batches.length ? batches.map((batch) => (
+        {view !== "add-batch" && visibleBatches.length ? visibleBatches.map((batch) => (
           <Card key={batch._id} className="gap-0 border-border/70 bg-card/90 shadow-sm">
             <CardContent className="p-4 sm:p-5">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -342,15 +350,15 @@ export function OperatorDashboard() {
               {ordersByBatch[batch._id] ? <BatchOrderList data={ordersByBatch[batch._id]!} /> : null}
             </CardContent>
           </Card>
-        )) : <EmptyState title="No batches yet" description={verified ? "Create your first harvest batch to begin accepting pre-orders." : "Your batches will appear here after they are published."} />}
+        )) : view === "add-batch" ? null : focusBatchId ? <EmptyState title="Batch not found" description="This batch is not available or does not belong to your account." /> : <EmptyState title="No batches yet" description={verified ? "Create your first harvest batch to begin accepting pre-orders." : "Your batches will appear here after they are published."} />}
       </section>
 
-      <section id="orders" className="scroll-mt-24">
+      {view === "all" ? <section id="orders" className="scroll-mt-24">
         <h2 className="font-serif text-2xl font-semibold text-foreground">Order workflow</h2>
         <p className="mt-1 text-sm text-muted-foreground">Orders are visible only for batches owned by your account. Use each batch&apos;s order list to review buyer and fulfillment status.</p>
-      </section>
+      </section> : null}
 
-      {profile ? <section id="profile" className="scroll-mt-24">
+      {profile && show("profile") ? <section id="profile" className="scroll-mt-24">
         <div className="flex items-center gap-2"><Wheat className="size-5 text-primary" /><h2 className="font-serif text-2xl font-semibold text-foreground">Farm profile</h2></div>
         <Card className="mt-4 gap-0 border-border/70 bg-card/90 shadow-sm"><CardContent className="p-4 sm:p-5">
           <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => void saveProfile(event)}>

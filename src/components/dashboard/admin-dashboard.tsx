@@ -48,7 +48,9 @@ function SummaryCard({ label, value, detail }: { label: string; value: string; d
   return <Card className="gap-0 border-border/70 bg-card/90 shadow-sm"><CardContent className="p-4 sm:p-5"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-serif text-2xl font-semibold text-foreground">{value}</p>{detail ? <p className="mt-1 text-xs text-muted-foreground">{detail}</p> : null}</CardContent></Card>;
 }
 
-export function AdminDashboard() {
+export type AdminView = "all" | "overview" | "crops" | "users" | "batches" | "transactions";
+
+export function AdminDashboard({ view = "all" }: { view?: AdminView }) {
   const { success, error: showError } = useToast();
   const [overview, setOverview] = useState<AdminOverview>(emptyOverview);
   const [users, setUsers] = useState<AuthUser[]>([]);
@@ -175,10 +177,11 @@ export function AdminDashboard() {
   );
   const maxStatusCount = Math.max(1, ...overview.charts.batchesByStatus.map((row) => row.count));
   const maxCategoryCount = Math.max(1, ...overview.charts.batchesByCategory.map((row) => row.count));
+  const show = (section: Exclude<AdminView, "all">) => view === "all" || view === section;
 
   return (
     <div className="space-y-7">
-      <section id="overview" className="scroll-mt-24">
+      {show("overview") ? <section id="overview" className="scroll-mt-24">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><p className="text-xs font-semibold tracking-[0.18em] text-primary uppercase">Administration</p><h1 className="mt-2 font-serif text-3xl font-semibold text-foreground">Platform overview</h1><p className="mt-2 text-sm text-muted-foreground">Manage crop listings, operator verification, batches, and validated payments.</p></div>
           <Button variant="outline" size="sm" onClick={() => setReloadKey((value) => value + 1)}><RefreshCw data-icon="inline-start" />Refresh data</Button>
@@ -201,9 +204,9 @@ export function AdminDashboard() {
             </div>
           </CardContent>
         </Card>
-      </section>
+      </section> : null}
 
-      <section id="operator-applications" className="scroll-mt-24 space-y-4">
+      {(view === "all" || view === "users") ? <section id="operator-applications" className="scroll-mt-24 space-y-4">
         <div>
           <h2 className="font-serif text-2xl font-semibold text-foreground">Operator applications</h2>
           <p className="mt-1 text-sm text-muted-foreground">Review farm and contact details before approving or rejecting an application. Rejected operators remain unable to manage batches.</p>
@@ -261,9 +264,9 @@ export function AdminDashboard() {
         ) : (
           <EmptyState title="No pending operator applications" description="New applications will appear here for review." />
         )}
-      </section>
+      </section> : null}
 
-      <section id="crops" className="scroll-mt-24 space-y-4">
+      {show("crops") ? <section id="crops" className="scroll-mt-24 space-y-4">
         <div><h2 className="font-serif text-2xl font-semibold text-foreground">Crop catalog</h2><p className="mt-1 text-sm text-muted-foreground">Only active crops can be selected for new batches. Crops used by batches cannot be deleted.</p></div>
         <Card className="gap-0 border-border/70 bg-card/90 shadow-sm"><CardContent className="p-4 sm:p-5">
           <h3 className="font-semibold text-foreground">{editingCropId ? "Edit crop" : "Add a crop"}</h3>
@@ -292,9 +295,9 @@ export function AdminDashboard() {
           ))}
           {!crops.length ? <EmptyState title="No crops configured" description="Add a crop so operators can create harvest batches." /> : null}
         </div>
-      </section>
+      </section> : null}
 
-      <section id="users" className="scroll-mt-24 space-y-4">
+      {(view === "all" || view === "users") ? <section id="users" className="scroll-mt-24 space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-serif text-2xl font-semibold text-foreground">Users and operators</h2><p className="mt-1 text-sm text-muted-foreground">Review application decisions and account roles. Pending applications can be reviewed above.</p></div><Input className="max-w-sm" value={userSearch} onChange={(event) => setUserSearch(event.target.value)} placeholder="Search name or email" aria-label="Search users" /></div>
         <div className="overflow-x-auto rounded-xl border border-border/70 bg-card/90">
           {visibleUsers.length ? <table className="w-full min-w-[720px] text-left text-sm"><thead className="border-b border-border/70 bg-muted/40 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Account</th><th className="px-4 py-3">Role</th><th className="px-4 py-3">District</th><th className="px-4 py-3">Verification</th><th className="px-4 py-3">Action</th></tr></thead><tbody>{visibleUsers.map((user) => {
@@ -302,16 +305,16 @@ export function AdminDashboard() {
             return <tr key={user.id} className="border-b border-border/50 last:border-0"><td className="px-4 py-3"><span className="font-medium">{user.name}</span><span className="block text-xs text-muted-foreground">{user.email}</span></td><td className="px-4 py-3 capitalize">{user.role}</td><td className="px-4 py-3">{user.district || "—"}</td><td className="px-4 py-3">{status ? <StatusBadge status={status} /> : "—"}</td><td className="px-4 py-3">{status === "approved" ? <Button size="sm" variant="outline" disabled={busyUser === user.id} onClick={() => void setVerification(user, "pending")}>{busyUser === user.id ? "Saving..." : "Revoke"}</Button> : status === "pending" ? <span className="text-xs text-muted-foreground">Review above</span> : status === "rejected" ? <span className="text-xs text-muted-foreground">Rejected</span> : "—"}</td></tr>;
           })}</tbody></table> : <p className="p-5 text-sm text-muted-foreground">No accounts match your search.</p>}
         </div>
-      </section>
+      </section> : null}
 
-      <section id="batches" className="scroll-mt-24 space-y-4">
+      {show("batches") ? <section id="batches" className="scroll-mt-24 space-y-4">
         <div><h2 className="font-serif text-2xl font-semibold text-foreground">All harvest batches</h2><p className="mt-1 text-sm text-muted-foreground">Read-only oversight of public and completed batch listings.</p></div>
         <div className="overflow-x-auto rounded-xl border border-border/70 bg-card/90">
           {batches.length ? <table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-border/70 bg-muted/40 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Batch</th><th className="px-4 py-3">Farm</th><th className="px-4 py-3">District</th><th className="px-4 py-3">Stock</th><th className="px-4 py-3">Harvest</th><th className="px-4 py-3">Status</th></tr></thead><tbody>{batches.map((batch) => <tr key={batch._id} className="border-b border-border/50 last:border-0"><td className="px-4 py-3"><span className="font-medium">{batch.title}</span><span className="block text-xs text-muted-foreground">{batch.cropName}</span></td><td className="px-4 py-3">{batch.farmName}</td><td className="px-4 py-3">{batch.district}</td><td className="px-4 py-3">{batch.availableKg}/{batch.totalKg} kg</td><td className="px-4 py-3">{formatDate(batch.harvestDate)}</td><td className="px-4 py-3"><StatusBadge status={batch.status} /></td></tr>)}</tbody></table> : <p className="p-5 text-sm text-muted-foreground">No batches have been published.</p>}
         </div>
-      </section>
+      </section> : null}
 
-      <section id="payments" className="scroll-mt-24 space-y-4">
+      {(view === "all" || view === "transactions") ? <section id="payments" className="scroll-mt-24 space-y-4">
         <div><h2 className="font-serif text-2xl font-semibold text-foreground">Payment records</h2><p className="mt-1 text-sm text-muted-foreground">Revenue totals include only validated payment records.</p></div>
         <div className="overflow-x-auto rounded-xl border border-border/70 bg-card/90">
           {payments.length ? <table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-border/70 bg-muted/40 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Transaction</th><th className="px-4 py-3">Buyer</th><th className="px-4 py-3">Crop</th><th className="px-4 py-3">Provider</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Status</th></tr></thead><tbody>{payments.map((payment) => {
@@ -319,7 +322,7 @@ export function AdminDashboard() {
             return <tr key={payment._id} className="border-b border-border/50 last:border-0"><td className="px-4 py-3 font-mono text-xs">{payment.tranId}</td><td className="px-4 py-3">{payment.buyerEmail}</td><td className="px-4 py-3">{payment.cropName}</td><td className="px-4 py-3 capitalize">{payment.provider}{demoOnly ? <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900" aria-label="Synthetic demo payment; not gateway verified">DEMO ONLY</span> : null}</td><td className="px-4 py-3">{formatBdt(payment.amount)}</td><td className="px-4 py-3"><StatusBadge status={payment.status} /></td></tr>;
           })}</tbody></table> : <p className="p-5 text-sm text-muted-foreground">No payment attempts have been recorded.</p>}
         </div>
-      </section>
+      </section> : null}
     </div>
   );
 }

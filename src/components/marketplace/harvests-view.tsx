@@ -12,8 +12,9 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
-import { getBatches } from "@/lib/api/marketplace";
-import { BANGLADESH_DISTRICTS, CROP_CATEGORIES, DEFAULT_PAGE_SIZE, SORT_OPTIONS } from "@/lib/constants";
+import { getActiveCrops, getBatches } from "@/lib/api/marketplace";
+import { BANGLADESH_DISTRICTS, DEFAULT_PAGE_SIZE, SORT_OPTIONS } from "@/lib/constants";
+import type { CropCategory } from "@/types";
 import type { BatchQuery } from "@/types/marketplace";
 import type { Paginated } from "@/types";
 import type { Batch } from "@/types/marketplace";
@@ -41,17 +42,19 @@ export function HarvestsView() {
   const initialSearch = searchParams.get("search") ?? "";
   const filters = useMemo<Filters>(() => {
     const params = new URLSearchParams(currentQuery);
-    const category = params.get("category") ?? "";
     const district = params.get("district") ?? "";
     const requestedPage = Number(params.get("page"));
     return {
       search: params.get("search") ?? "",
-      category: CROP_CATEGORIES.includes(category as (typeof CROP_CATEGORIES)[number]) ? category : "",
+      category: params.get("category") ?? "",
       district: BANGLADESH_DISTRICTS.includes(district as (typeof BANGLADESH_DISTRICTS)[number]) ? district : "",
       sort: isValidSort(params.get("sort")) ? (params.get("sort") as SortValue) : "newest",
       page: Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1,
     };
   }, [currentQuery]);
+  const [categories, setCategories] = useState<CropCategory[]>([]);
+  const [categoriesLoaded, setCategoriesLoaded] = useState(false);
+  const [categoryError, setCategoryError] = useState<string | null>(null);
   const [result, setResult] = useState<Paginated<Batch> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -59,13 +62,57 @@ export function HarvestsView() {
 
   useEffect(() => {
     let active = true;
+    void getActiveCrops()
+      .then((crops) => {
+        if (active) {
+          setCategories(
+            Array.from(new Set(crops.map((crop) => crop.category))).sort((a, b) => a.localeCompare(b)),
+          );
+          setCategoriesLoaded(true);
+        }
+      })
+      .catch((caught: unknown) => {
+        if (active) {
+          setCategoryError(
+            caught instanceof Error ? caught.message : "Could not load crop categories. Please try again.",
+          );
+          setCategoriesLoaded(true);
+        }
+      });
 
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!categoriesLoaded || categoryError) return;
+    const params = new URLSearchParams(currentQuery);
+    const requestedCategories = params.getAll("category");
+    if (requestedCategories.length === 0) return;
+
+    const activeCategory = requestedCategories.find((category) =>
+      categories.includes(category as CropCategory),
+    );
+    const normalizedValues = activeCategory ? [activeCategory] : [];
+    const needsNormalization =
+      requestedCategories.length !== normalizedValues.length ||
+      requestedCategories.some((category, index) => category !== normalizedValues[index]);
+
+    if (!needsNormalization) return;
+    params.delete("category");
+    if (activeCategory) params.set("category", activeCategory);
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [categories, categoriesLoaded, categoryError, currentQuery, pathname, router]);
+
+  useEffect(() => {
+    let active = true;
     void (async () => {
       await Promise.resolve();
       setLoading(true);
       setError(null);
 
       try {
+        const params = new URLSearchParams(currentQuery);
         const data = await getBatches({
           page: filters.page,
           limit: DEFAULT_PAGE_SIZE,
@@ -74,7 +121,17 @@ export function HarvestsView() {
           district: filters.district,
           sort: filters.sort,
         });
-        if (active) setResult(data);
+        if (!active) return;
+        setResult(data);
+
+        const requestedPage = params.get("page");
+        if (data.page !== filters.page || (requestedPage !== null && Number(requestedPage) !== data.page)) {
+          const pageParams = new URLSearchParams(currentQuery);
+          if (data.page === 1) pageParams.delete("page");
+          else pageParams.set("page", String(data.page));
+          const query = pageParams.toString();
+          router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+        }
       } catch (err: unknown) {
         if (!active) return;
         setError(err instanceof Error ? err.message : "Could not load harvests. Please try again.");
@@ -84,7 +141,7 @@ export function HarvestsView() {
     })();
 
     return () => { active = false; };
-  }, [filters, reloadKey]);
+  }, [currentQuery, filters, pathname, reloadKey, router]);
 
   const updateQuery = (patch: Partial<Filters>, resetPage = true) => {
     const params = new URLSearchParams(currentQuery);
@@ -103,7 +160,7 @@ export function HarvestsView() {
 
   const activeFilterCount = [filters.search, filters.category, filters.district].filter(Boolean).length;
   const pageNumbers = result
-    ? Array.from(new Set([1, filters.page - 1, filters.page, filters.page + 1, result.totalPages]))
+    ? Array.from(new Set([1, result.page - 1, result.page, result.page + 1, result.totalPages]))
       .filter((page) => page >= 1 && page <= result.totalPages)
       .sort((a, b) => a - b)
     : [];
@@ -153,7 +210,10 @@ export function HarvestsView() {
                 aria-label="Filter by crop category"
               >
                 <option value="">All categories</option>
-                {CROP_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
+              {filters.category && !categories.some((category) => category === filters.category) ? (
+                <option value={filters.category}>{filters.category}</option>
+              ) : null}
+              {categories.map((category) => <option key={category} value={category}>{category}</option>)}
               </select>
               <select
                 className={selectClass}
@@ -179,6 +239,7 @@ export function HarvestsView() {
                 </Button>
               </div>
             </form>
+            {categoryError ? <p role="alert" className="mt-3 text-sm text-destructive">{categoryError}</p> : null}
           </CardContent>
         </Card>
 
@@ -213,8 +274,8 @@ export function HarvestsView() {
           <div className="mt-8 flex items-center justify-center gap-3">
             <Button
               variant="outline"
-              disabled={filters.page <= 1}
-              onClick={() => updateQuery({ page: Math.max(1, filters.page - 1) }, false)}
+              disabled={result.page <= 1}
+              onClick={() => updateQuery({ page: Math.max(1, result.page - 1) }, false)}
             >
               <ChevronLeft data-icon="inline-start" />
               Previous
@@ -224,9 +285,9 @@ export function HarvestsView() {
                 <span key={page} className="flex items-center gap-1">
                   {index > 0 && page - pageNumbers[index - 1]! > 1 ? <span className="px-1 text-muted-foreground" aria-hidden="true">…</span> : null}
                   <Button
-                    variant={page === filters.page ? "default" : "outline"}
+                    variant={page === result.page ? "default" : "outline"}
                     size="sm"
-                    aria-current={page === filters.page ? "page" : undefined}
+                    aria-current={page === result.page ? "page" : undefined}
                     aria-label={`Page ${page}`}
                     onClick={() => updateQuery({ page }, false)}
                   >
@@ -237,8 +298,8 @@ export function HarvestsView() {
             </div>
             <Button
               variant="outline"
-              disabled={filters.page >= result.totalPages}
-              onClick={() => updateQuery({ page: Math.min(result.totalPages, filters.page + 1) }, false)}
+              disabled={result.page >= result.totalPages}
+              onClick={() => updateQuery({ page: Math.min(result.totalPages, result.page + 1) }, false)}
             >
               Next
               <ChevronRight data-icon="inline-end" />

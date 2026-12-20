@@ -38,6 +38,25 @@ type DetailState = {
 
 const initialState: DetailState = { loading: true, error: null, notFound: false, batch: null };
 
+const getBangladeshDateKey = (date: Date): string => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const year = parts.find((part) => part.type === "year")?.value ?? "";
+  const month = parts.find((part) => part.type === "month")?.value ?? "";
+  const day = parts.find((part) => part.type === "day")?.value ?? "";
+  return `${year}-${month}-${day}`;
+};
+
+const hasHarvestDatePassed = (value: string): boolean => {
+  const harvestDate = new Date(value);
+  return Number.isFinite(harvestDate.getTime()) &&
+    getBangladeshDateKey(harvestDate) < getBangladeshDateKey(new Date());
+};
+
 export function HarvestDetailView({ id }: { id: string }) {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
@@ -106,12 +125,15 @@ export function HarvestDetailView({ id }: { id: string }) {
   const batch = state.batch;
   const isOpen = batch.status === "open";
   const isSoldOut = batch.availableKg <= 0;
-  const canPreorder = isOpen && !isSoldOut;
+  const isExpired = hasHarvestDatePassed(batch.harvestDate);
+  const canPreorder = isOpen && !isSoldOut && !isExpired;
 
   const buttonLabel = authLoading
     ? "Checking your session..."
-    : !canPreorder
-      ? isSoldOut ? "Sold out" : "This batch is closed"
+    : isExpired
+      ? "Harvest date passed"
+      : !canPreorder
+        ? isSoldOut ? "Sold out" : "This batch is closed"
       : user
         ? "Preorder this harvest"
         : "Login to preorder";
@@ -235,6 +257,11 @@ export function HarvestDetailView({ id }: { id: string }) {
                   <ShoppingBasket data-icon="inline-start" />
                   {buttonLabel}
                 </Button>
+                {isExpired ? (
+                  <p role="status" className="mt-3 text-sm text-amber-800">
+                    Pre-orders are closed because this harvest date has passed.
+                  </p>
+                ) : null}
 
                 <div className="mt-5 flex items-start gap-2 rounded-xl bg-secondary/60 p-3 text-xs leading-5 text-muted-foreground">
                   <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />

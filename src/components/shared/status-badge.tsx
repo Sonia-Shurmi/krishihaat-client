@@ -15,6 +15,8 @@ const styles: Record<string, string> = {
   delivered: "bg-primary/10 text-primary border-primary/20",
   cancelled: "bg-stone-200 text-stone-700 border-stone-300",
   pending: "bg-amber-100 text-amber-900 border-amber-200",
+  approved: "bg-emerald-100 text-emerald-800 border-emerald-200",
+  rejected: "bg-red-100 text-red-800 border-red-200",
   failed: "bg-red-100 text-red-800 border-red-200",
   paid: "bg-emerald-100 text-emerald-800 border-emerald-200",
   unpaid: "bg-stone-200 text-stone-700 border-stone-300",

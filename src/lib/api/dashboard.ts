@@ -4,6 +4,7 @@ import type {
   BatchStatus,
   CropCategory,
   OrderStatus,
+  OperatorVerificationStatus,
   Paginated,
   PaymentProvider,
   PaymentRecordStatus,
@@ -44,6 +45,7 @@ export type PaymentRecord = {
   amount: number;
   currency: string;
   status: PaymentRecordStatus;
+  demoOnly?: boolean;
   buyerEmail: string;
   operatorEmail: string;
   cropName: string;
@@ -153,8 +155,8 @@ export const updateBatchStatus = (id: string, status: BatchStatus) =>
 export const deleteBatch = (id: string) =>
   protectedApi.delete<Batch>(`/api/batches/${encodeURIComponent(id)}`);
 
-export const verifyOperator = (id: string, isVerified: boolean) =>
-  protectedApi.patch<AuthUser>(`/api/users/${encodeURIComponent(id)}/verification`, { isVerified });
+export const setOperatorVerification = (id: string, status: OperatorVerificationStatus) =>
+  protectedApi.patch<AuthUser>(`/api/users/${encodeURIComponent(id)}/verification`, { status });
 
 export const createCrop = (input: Pick<Crop, "name" | "category" | "season" | "description"> & Partial<Pick<Crop, "image" | "isActive">>) =>
   protectedApi.post<Crop>("/api/crops", input);

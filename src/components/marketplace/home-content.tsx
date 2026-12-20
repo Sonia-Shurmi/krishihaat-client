@@ -39,7 +39,7 @@ export function HomeContent() {
 
       try {
         const [batchResult, cropResult] = await Promise.allSettled([
-          getBatches({ limit: 6, sort: "harvest-soonest" }),
+          getBatches({ limit: 6, sort: "newest", availableOnly: true }),
           getActiveCrops(),
         ]);
 

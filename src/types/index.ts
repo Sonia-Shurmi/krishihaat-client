@@ -11,6 +11,7 @@ export type ApiError = {
 };
 
 export type UserRole = "user" | "operator" | "admin";
+export type OperatorVerificationStatus = "pending" | "approved" | "rejected";
 
 export type AuthUser = {
   id: string;
@@ -23,6 +24,7 @@ export type AuthUser = {
   address?: string;
   farmName?: string;
   isVerified: boolean;
+  verificationStatus?: OperatorVerificationStatus;
   createdAt?: string | null;
 };
 

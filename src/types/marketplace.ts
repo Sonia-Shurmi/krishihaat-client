@@ -40,5 +40,6 @@ export type BatchQuery = {
   search?: string;
   category?: string;
   district?: string;
+  availableOnly?: boolean;
   sort?: "newest" | "price-asc" | "price-desc" | "harvest-soonest";
 };

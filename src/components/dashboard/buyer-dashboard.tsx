@@ -174,7 +174,7 @@ export function BuyerDashboard() {
                   <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-foreground">{order.batchTitle}</h3><StatusBadge status={order.status} /><StatusBadge status={order.paymentStatus} /></div>
                   <p className="mt-1 text-sm text-muted-foreground">{order.cropName} · {order.quantityKg} kg · {formatDate(order.createdAt)}</p>
                   <p className="mt-1 text-xs text-muted-foreground">Delivery: {order.deliveryAddress}, {order.deliveryDistrict}</p>
-                  {order.paymentStatus === "refund_pending" ? <p className="mt-2 text-sm font-medium text-amber-800">Stock was unavailable after payment validation; refund is pending.</p> : null}
+                  {order.paymentStatus === "refund_pending" ? <p className="mt-2 text-sm font-medium text-amber-800">Payment was validated but the order could not be completed; refund is pending.</p> : null}
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                   <span className="mr-1 font-semibold text-foreground">{formatBdt(order.totalAmount)}</span>
@@ -197,7 +197,10 @@ export function BuyerDashboard() {
           {payments.length ? (
             <table className="w-full min-w-[620px] text-left text-sm">
               <thead className="border-b border-border/70 bg-muted/40 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Transaction</th><th className="px-4 py-3">Crop</th><th className="px-4 py-3">Provider</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Result</th></tr></thead>
-              <tbody>{payments.map((payment) => <tr key={payment._id} className="border-b border-border/50 last:border-0"><td className="px-4 py-3 font-mono text-xs">{payment.tranId}</td><td className="px-4 py-3">{payment.cropName}</td><td className="px-4 py-3 capitalize">{payment.provider}</td><td className="px-4 py-3">{formatBdt(payment.amount)}</td><td className="px-4 py-3"><StatusBadge status={payment.status} /></td></tr>)}</tbody>
+              <tbody>{payments.map((payment) => {
+                const demoOnly = payment.demoOnly || payment.tranId.startsWith("KH-SEED-");
+                return <tr key={payment._id} className="border-b border-border/50 last:border-0"><td className="px-4 py-3 font-mono text-xs">{payment.tranId}</td><td className="px-4 py-3">{payment.cropName}</td><td className="px-4 py-3 capitalize">{payment.provider}{demoOnly ? <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900" aria-label="Synthetic demo payment; not gateway verified">DEMO ONLY</span> : null}</td><td className="px-4 py-3">{formatBdt(payment.amount)}</td><td className="px-4 py-3"><StatusBadge status={payment.status} /></td></tr>;
+              })}</tbody>
             </table>
           ) : <p className="p-5 text-sm text-muted-foreground">Payment attempts will appear here.</p>}
         </div>

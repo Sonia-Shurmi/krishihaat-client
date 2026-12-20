@@ -19,14 +19,14 @@ import {
   getAdminOverview,
   getAdminPayments,
   getAdminUsers,
+  setOperatorVerification,
   updateCrop,
-  verifyOperator,
   type AdminOverview,
   type PaymentRecord,
 } from "@/lib/api/dashboard";
 import { CROP_CATEGORIES } from "@/lib/constants";
 import { formatBdt, formatDate } from "@/lib/utils/format";
-import type { AuthUser } from "@/types";
+import type { AuthUser, OperatorVerificationStatus } from "@/types";
 import type { Batch, Crop } from "@/types/marketplace";
 
 type CropDraft = { name: string; category: Crop["category"]; season: string; description: string; image: string };
@@ -40,6 +40,9 @@ const emptyOverview: AdminOverview = {
   validTransactions: 0,
   charts: { batchesByStatus: [], batchesByCategory: [] },
 };
+
+const getOperatorStatus = (user: AuthUser): OperatorVerificationStatus =>
+  user.isVerified ? "approved" : user.verificationStatus ?? "pending";
 
 function SummaryCard({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return <Card className="gap-0 border-border/70 bg-card/90 shadow-sm"><CardContent className="p-4 sm:p-5"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-serif text-2xl font-semibold text-foreground">{value}</p>{detail ? <p className="mt-1 text-xs text-muted-foreground">{detail}</p> : null}</CardContent></Card>;
@@ -58,6 +61,7 @@ export function AdminDashboard() {
   const [cropDraft, setCropDraft] = useState<CropDraft>(emptyCropDraft);
   const [editingCropId, setEditingCropId] = useState<string | null>(null);
   const [confirmCropDelete, setConfirmCropDelete] = useState<string | null>(null);
+  const [confirmRejectUser, setConfirmRejectUser] = useState<string | null>(null);
   const [savingCrop, setSavingCrop] = useState(false);
   const [busyUser, setBusyUser] = useState<string | null>(null);
   const [userSearch, setUserSearch] = useState("");
@@ -139,11 +143,18 @@ export function AdminDashboard() {
     }
   };
 
-  const setVerification = async (user: AuthUser, isVerified: boolean) => {
+  const setVerification = async (user: AuthUser, status: OperatorVerificationStatus) => {
     setBusyUser(user.id);
     try {
-      await verifyOperator(user.id, isVerified);
-      success(`${user.name} is ${isVerified ? "verified" : "unverified"}.`);
+      await setOperatorVerification(user.id, status);
+      setConfirmRejectUser(null);
+      success(
+        status === "approved"
+          ? `${user.name} has been approved.`
+          : status === "rejected"
+            ? `${user.name} has been rejected.`
+            : `${user.name}'s verification was reset to pending.`,
+      );
       setReloadKey((value) => value + 1);
     } catch (caught) {
       showError(caught instanceof Error ? caught.message : "Could not update operator verification.");
@@ -159,6 +170,9 @@ export function AdminDashboard() {
     const query = userSearch.trim().toLowerCase();
     return !query || user.name.toLowerCase().includes(query) || user.email.toLowerCase().includes(query);
   });
+  const pendingOperators = users.filter(
+    (user) => user.role === "operator" && getOperatorStatus(user) === "pending",
+  );
   const maxStatusCount = Math.max(1, ...overview.charts.batchesByStatus.map((row) => row.count));
   const maxCategoryCount = Math.max(1, ...overview.charts.batchesByCategory.map((row) => row.count));
 
@@ -187,6 +201,66 @@ export function AdminDashboard() {
             </div>
           </CardContent>
         </Card>
+      </section>
+
+      <section id="operator-applications" className="scroll-mt-24 space-y-4">
+        <div>
+          <h2 className="font-serif text-2xl font-semibold text-foreground">Operator applications</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Review farm and contact details before approving or rejecting an application. Rejected operators remain unable to manage batches.</p>
+        </div>
+        {pendingOperators.length ? (
+          <div className="overflow-x-auto rounded-xl border border-border/70 bg-card/90">
+            <table className="w-full min-w-[1050px] text-left text-sm">
+              <thead className="border-b border-border/70 bg-muted/40 text-xs text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3">Operator</th>
+                  <th className="px-4 py-3">Farm</th>
+                  <th className="px-4 py-3">Contact</th>
+                  <th className="px-4 py-3">District and address</th>
+                  <th className="px-4 py-3">Applied</th>
+                  <th className="px-4 py-3">Decision</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pendingOperators.map((user) => (
+                  <tr key={user.id} className="border-b border-border/50 last:border-0">
+                    <td className="px-4 py-3">
+                      <span className="font-medium">{user.name}</span>
+                      <span className="block text-xs text-muted-foreground">{user.email}</span>
+                    </td>
+                    <td className="px-4 py-3">{user.farmName || "—"}</td>
+                    <td className="px-4 py-3">{user.phone || "—"}</td>
+                    <td className="px-4 py-3">
+                      <span>{user.district || "—"}</span>
+                      <span className="block max-w-56 text-xs text-muted-foreground">{user.address || "No address provided"}</span>
+                    </td>
+                    <td className="px-4 py-3">{formatDate(user.createdAt)}</td>
+                    <td className="px-4 py-3">
+                      {confirmRejectUser === user.id ? (
+                        <div className="min-w-52 space-y-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3">
+                          <p className="text-xs text-destructive">Reject this application? The account will remain but stay unverified.</p>
+                          <div className="flex flex-wrap gap-2">
+                            <Button size="sm" variant="outline" onClick={() => setConfirmRejectUser(null)}>Cancel</Button>
+                            <Button size="sm" variant="destructive" disabled={busyUser === user.id} onClick={() => void setVerification(user, "rejected")}>Confirm rejection</Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          <Button size="sm" disabled={busyUser === user.id} onClick={() => void setVerification(user, "approved")}>
+                            {busyUser === user.id ? "Saving..." : <><ShieldCheck data-icon="inline-start" />Approve</>}
+                          </Button>
+                          <Button size="sm" variant="destructive" disabled={busyUser === user.id} onClick={() => setConfirmRejectUser(user.id)}>Reject</Button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EmptyState title="No pending operator applications" description="New applications will appear here for review." />
+        )}
       </section>
 
       <section id="crops" className="scroll-mt-24 space-y-4">
@@ -221,9 +295,12 @@ export function AdminDashboard() {
       </section>
 
       <section id="users" className="scroll-mt-24 space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-serif text-2xl font-semibold text-foreground">Users and operators</h2><p className="mt-1 text-sm text-muted-foreground">Verification controls are available only for operator accounts.</p></div><Input className="max-w-sm" value={userSearch} onChange={(event) => setUserSearch(event.target.value)} placeholder="Search name or email" aria-label="Search users" /></div>
+        <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-serif text-2xl font-semibold text-foreground">Users and operators</h2><p className="mt-1 text-sm text-muted-foreground">Review application decisions and account roles. Pending applications can be reviewed above.</p></div><Input className="max-w-sm" value={userSearch} onChange={(event) => setUserSearch(event.target.value)} placeholder="Search name or email" aria-label="Search users" /></div>
         <div className="overflow-x-auto rounded-xl border border-border/70 bg-card/90">
-          {visibleUsers.length ? <table className="w-full min-w-[720px] text-left text-sm"><thead className="border-b border-border/70 bg-muted/40 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Account</th><th className="px-4 py-3">Role</th><th className="px-4 py-3">District</th><th className="px-4 py-3">Verification</th><th className="px-4 py-3">Action</th></tr></thead><tbody>{visibleUsers.map((user) => <tr key={user.id} className="border-b border-border/50 last:border-0"><td className="px-4 py-3"><span className="font-medium">{user.name}</span><span className="block text-xs text-muted-foreground">{user.email}</span></td><td className="px-4 py-3 capitalize">{user.role}</td><td className="px-4 py-3">{user.district || "—"}</td><td className="px-4 py-3">{user.role === "operator" ? <StatusBadge status={user.isVerified ? "verified" : "unverified"} /> : "—"}</td><td className="px-4 py-3">{user.role === "operator" ? <Button size="sm" variant={user.isVerified ? "outline" : "default"} disabled={busyUser === user.id} onClick={() => void setVerification(user, !user.isVerified)}>{busyUser === user.id ? "Saving..." : user.isVerified ? "Revoke" : <><ShieldCheck data-icon="inline-start" />Verify operator</>}</Button> : "—"}</td></tr>)}</tbody></table> : <p className="p-5 text-sm text-muted-foreground">No accounts match your search.</p>}
+          {visibleUsers.length ? <table className="w-full min-w-[720px] text-left text-sm"><thead className="border-b border-border/70 bg-muted/40 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Account</th><th className="px-4 py-3">Role</th><th className="px-4 py-3">District</th><th className="px-4 py-3">Verification</th><th className="px-4 py-3">Action</th></tr></thead><tbody>{visibleUsers.map((user) => {
+            const status = user.role === "operator" ? getOperatorStatus(user) : null;
+            return <tr key={user.id} className="border-b border-border/50 last:border-0"><td className="px-4 py-3"><span className="font-medium">{user.name}</span><span className="block text-xs text-muted-foreground">{user.email}</span></td><td className="px-4 py-3 capitalize">{user.role}</td><td className="px-4 py-3">{user.district || "—"}</td><td className="px-4 py-3">{status ? <StatusBadge status={status} /> : "—"}</td><td className="px-4 py-3">{status === "approved" ? <Button size="sm" variant="outline" disabled={busyUser === user.id} onClick={() => void setVerification(user, "pending")}>{busyUser === user.id ? "Saving..." : "Revoke"}</Button> : status === "pending" ? <span className="text-xs text-muted-foreground">Review above</span> : status === "rejected" ? <span className="text-xs text-muted-foreground">Rejected</span> : "—"}</td></tr>;
+          })}</tbody></table> : <p className="p-5 text-sm text-muted-foreground">No accounts match your search.</p>}
         </div>
       </section>
 
@@ -237,7 +314,10 @@ export function AdminDashboard() {
       <section id="payments" className="scroll-mt-24 space-y-4">
         <div><h2 className="font-serif text-2xl font-semibold text-foreground">Payment records</h2><p className="mt-1 text-sm text-muted-foreground">Revenue totals include only validated payment records.</p></div>
         <div className="overflow-x-auto rounded-xl border border-border/70 bg-card/90">
-          {payments.length ? <table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-border/70 bg-muted/40 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Transaction</th><th className="px-4 py-3">Buyer</th><th className="px-4 py-3">Crop</th><th className="px-4 py-3">Provider</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Status</th></tr></thead><tbody>{payments.map((payment) => <tr key={payment._id} className="border-b border-border/50 last:border-0"><td className="px-4 py-3 font-mono text-xs">{payment.tranId}</td><td className="px-4 py-3">{payment.buyerEmail}</td><td className="px-4 py-3">{payment.cropName}</td><td className="px-4 py-3 capitalize">{payment.provider}</td><td className="px-4 py-3">{formatBdt(payment.amount)}</td><td className="px-4 py-3"><StatusBadge status={payment.status} /></td></tr>)}</tbody></table> : <p className="p-5 text-sm text-muted-foreground">No payment attempts have been recorded.</p>}
+          {payments.length ? <table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-border/70 bg-muted/40 text-xs text-muted-foreground"><tr><th className="px-4 py-3">Transaction</th><th className="px-4 py-3">Buyer</th><th className="px-4 py-3">Crop</th><th className="px-4 py-3">Provider</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Status</th></tr></thead><tbody>{payments.map((payment) => {
+            const demoOnly = payment.demoOnly || payment.tranId.startsWith("KH-SEED-");
+            return <tr key={payment._id} className="border-b border-border/50 last:border-0"><td className="px-4 py-3 font-mono text-xs">{payment.tranId}</td><td className="px-4 py-3">{payment.buyerEmail}</td><td className="px-4 py-3">{payment.cropName}</td><td className="px-4 py-3 capitalize">{payment.provider}{demoOnly ? <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900" aria-label="Synthetic demo payment; not gateway verified">DEMO ONLY</span> : null}</td><td className="px-4 py-3">{formatBdt(payment.amount)}</td><td className="px-4 py-3"><StatusBadge status={payment.status} /></td></tr>;
+          })}</tbody></table> : <p className="p-5 text-sm text-muted-foreground">No payment attempts have been recorded.</p>}
         </div>
       </section>
     </div>

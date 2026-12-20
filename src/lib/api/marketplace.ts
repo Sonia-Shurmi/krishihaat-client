@@ -15,6 +15,7 @@ export function getBatches(query: BatchQuery = {}): Promise<Paginated<Batch>> {
   if (query.search?.trim()) params.set("search", query.search.trim());
   if (query.category) params.set("category", query.category);
   if (query.district) params.set("district", query.district);
+  if (query.availableOnly) params.set("availableOnly", "true");
   if (query.sort) params.set("sort", query.sort);
 
   const suffix = params.toString();

@@ -72,10 +72,16 @@ function ResultContent({ status }: { status: ResultStatus }) {
   }, [orderId, retry]);
 
   const order = state.order;
-  const confirmed = order?.status === "confirmed" && order.paymentStatus === "paid";
+  const demoOnly =
+    state.payment?.demoOnly === true ||
+    state.payment?.tranId.startsWith("KH-SEED-") === true ||
+    order?.tranId.startsWith("KH-SEED-") === true;
+  const confirmed = !demoOnly && order?.status === "confirmed" && order.paymentStatus === "paid";
   const refundPending = order?.status === "cancelled" && order.paymentStatus === "refund_pending";
   const pending = order?.status === "pending" && order.paymentStatus === "unpaid";
-  const heading = confirmed
+  const heading = demoOnly
+    ? "Demo payment record - not gateway verified"
+    : confirmed
     ? "Payment verified"
     : refundPending
       ? "Payment received, refund pending"
@@ -84,10 +90,12 @@ function ResultContent({ status }: { status: ResultStatus }) {
         : status === "cancel"
           ? "Payment was cancelled"
           : "Payment was not confirmed";
-  const message = confirmed
+  const message = demoOnly
+    ? "This synthetic seed record is for demonstration only. No SSLCommerz validation was performed."
+    : confirmed
     ? "The server verified your payment and confirmed the order. Inventory has been reserved."
     : refundPending
-      ? "The payment was validated, but the batch stock was no longer available. Your order is cancelled and a refund is pending."
+      ? "Your payment was verified, but the order could not be completed. The order is cancelled and a refund is pending."
       : pending
         ? "We have not confirmed this payment yet. This page checked the order with KrishiHaat; you can review it again from your orders."
         : "The order is not marked as paid. You can review its latest status or contact support if your payment provider charged you.";
@@ -126,7 +134,7 @@ function ResultContent({ status }: { status: ResultStatus }) {
                   <p><span className="text-muted-foreground">Order:</span> {order._id}</p>
                   <p><span className="text-muted-foreground">Quantity:</span> {order.quantityKg} kg</p>
                   <p><span className="text-muted-foreground">Total:</span> {formatBdt(order.totalAmount)}</p>
-                  <p><span className="text-muted-foreground">Payment record:</span> {state.payment?.status ?? "Not received"}</p>
+                  <p><span className="text-muted-foreground">Payment record:</span> {demoOnly ? "Demo only - not gateway verified" : state.payment?.status ?? "Not received"}</p>
                 </div>
               </div>
             ) : (

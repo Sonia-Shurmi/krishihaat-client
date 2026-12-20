@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { notFound, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -21,7 +21,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { HarvestImage } from "@/components/marketplace/harvest-image";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Container } from "@/components/layout/container";
-import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { LoadingState } from "@/components/shared/loading-state";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -104,19 +103,13 @@ export function HarvestDetailView({ id }: { id: string }) {
     );
   }
 
+  if (state.notFound) notFound();
+
   if (state.error || !state.batch) {
     return (
       <main>
         <Container className="py-10">
-          {state.notFound ? (
-            <EmptyState
-              title="Harvest not found"
-              description="This batch may have been removed or the link may be incorrect."
-              action={<Button nativeButton={false} render={<Link href="/batches" />}>Browse harvests</Button>}
-            />
-          ) : (
-            <ErrorState message={state.error ?? "We could not load this harvest."} onRetry={() => setReloadKey((key) => key + 1)} />
-          )}
+          <ErrorState message={state.error ?? "We could not load this harvest."} onRetry={() => setReloadKey((key) => key + 1)} />
         </Container>
       </main>
     );
@@ -127,10 +120,13 @@ export function HarvestDetailView({ id }: { id: string }) {
   const isSoldOut = batch.availableKg <= 0;
   const isExpired = hasHarvestDatePassed(batch.harvestDate);
   const canPreorder = isOpen && !isSoldOut && !isExpired;
+  const isNonBuyer = Boolean(user && user.role !== "user");
 
   const buttonLabel = authLoading
     ? "Checking your session..."
-    : isExpired
+    : isNonBuyer
+      ? "Only buyers can place orders"
+      : isExpired
       ? "Harvest date passed"
       : !canPreorder
         ? isSoldOut ? "Sold out" : "This batch is closed"
@@ -251,12 +247,13 @@ export function HarvestDetailView({ id }: { id: string }) {
                 <Button
                   className="mt-6 w-full"
                   size="lg"
-                  disabled={authLoading || !canPreorder}
+                  disabled={authLoading || !canPreorder || isNonBuyer}
                   onClick={handlePreorder}
                 >
                   <ShoppingBasket data-icon="inline-start" />
                   {buttonLabel}
                 </Button>
+                {isNonBuyer ? <p className="mt-2 text-xs text-muted-foreground">Operator and admin accounts cannot place buyer pre-orders.</p> : null}
                 {isExpired ? (
                   <p role="status" className="mt-3 text-sm text-amber-800">
                     Pre-orders are closed because this harvest date has passed.

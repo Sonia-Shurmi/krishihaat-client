@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { ChevronDown, LayoutDashboard, LogOut, Menu, ShoppingBasket, Wheat, X } from "lucide-react";
+import { ChevronDown, LayoutDashboard, LogOut, Menu, ShoppingBasket, UserRound, Wheat, X } from "lucide-react";
 import { Container } from "@/components/layout/container";
 import { Logo } from "@/components/layout/logo";
 import { Badge } from "@/components/ui/badge";
@@ -70,7 +70,12 @@ export function Navbar() {
   const { success, error: showError } = useToast();
   const [open, setOpen] = useState(false);
 
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href.split("#")[0]));
+  const visibleLinks = [
+    ...navLinks.slice(0, 2),
+    ...(user?.role === "user" ? [{ href: "/dashboard/user#assistant", label: "AI Assistant" }] : []),
+    ...navLinks.slice(2),
+  ];
   const showAuthenticatedMenu = initialized && !loading && Boolean(user);
   const showGuestActions = initialized && !loading && !user;
 
@@ -99,7 +104,7 @@ export function Navbar() {
         <div className="flex items-center gap-8">
           <Logo />
           <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
-            {navLinks.map((link) => (
+            {visibleLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
@@ -151,6 +156,10 @@ export function Navbar() {
                   <LayoutDashboard className="size-4" />
                   Dashboard
                 </DropdownMenuItem>
+                <DropdownMenuItem render={<Link href="/dashboard/profile" />}>
+                  <UserRound className="size-4" />
+                  Profile
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onClick={() => void handleSignOut()}>
                   <LogOut className="size-4" />
@@ -187,7 +196,7 @@ export function Navbar() {
       {open ? (
         <div className="border-t border-border/70 bg-background md:hidden">
           <Container className="flex flex-col gap-2 py-4">
-            {navLinks.map((link) => (
+            {visibleLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}

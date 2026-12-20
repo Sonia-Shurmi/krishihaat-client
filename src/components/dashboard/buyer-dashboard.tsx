@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useAuth } from "@/components/providers/auth-provider";
 import { useToast } from "@/components/providers/toast-provider";
 import {
   askHarvestAssistant,
@@ -46,6 +47,7 @@ function Metric({ label, value, icon: Icon }: { label: string; value: string; ic
 export type BuyerView = "all" | "overview" | "orders" | "payments" | "assistant" | "profile";
 
 export function BuyerDashboard({ view = "all" }: { view?: BuyerView }) {
+  const { refresh } = useAuth();
   const { success, error: showError } = useToast();
   const [overview, setOverview] = useState<BuyerOverview>(EMPTY_OVERVIEW);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -106,11 +108,13 @@ export function BuyerDashboard({ view = "all" }: { view?: BuyerView }) {
     try {
       const updated = await updateProfile({
         name: profile.name,
+        image: profile.image ?? "",
         phone: profile.phone,
         district: profile.district,
         address: profile.address,
       });
       setProfile(updated);
+      await refresh();
       success("Profile updated.");
     } catch (caught) {
       showError(caught instanceof Error ? caught.message : "Could not update your profile.");
@@ -251,6 +255,7 @@ export function BuyerDashboard({ view = "all" }: { view?: BuyerView }) {
             <CardContent className="p-4 sm:p-5">
               <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => void saveProfile(event)}>
                 <div className="space-y-2"><Label htmlFor="buyer-name">Name</Label><Input id="buyer-name" value={profile.name} onChange={(event) => setProfile({ ...profile, name: event.target.value })} minLength={2} maxLength={80} required /></div>
+                <div className="space-y-2"><Label htmlFor="buyer-image">Photo URL</Label><Input id="buyer-image" type="url" maxLength={500} value={profile.image ?? ""} onChange={(event) => setProfile({ ...profile, image: event.target.value })} placeholder="https://..." /></div>
                 <div className="space-y-2"><Label htmlFor="buyer-phone">Phone</Label><Input id="buyer-phone" value={profile.phone ?? ""} onChange={(event) => setProfile({ ...profile, phone: event.target.value })} maxLength={30} /></div>
                 <div className="space-y-2"><Label htmlFor="buyer-district">District</Label><select id="buyer-district" className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm" value={profile.district ?? ""} onChange={(event) => setProfile({ ...profile, district: event.target.value })}><option value="">Select district</option>{BANGLADESH_DISTRICTS.map((district) => <option key={district}>{district}</option>)}</select></div>
                 <div className="space-y-2"><Label htmlFor="buyer-address">Address</Label><Input id="buyer-address" value={profile.address ?? ""} onChange={(event) => setProfile({ ...profile, address: event.target.value })} maxLength={300} /></div>

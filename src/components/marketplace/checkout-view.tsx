@@ -159,6 +159,10 @@ function CheckoutForm({ id }: { id: string }) {
 
             {!order ? (
               <form className="mt-6 space-y-4" onSubmit={(event) => void handleSubmit(event)}>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2"><Label htmlFor="checkout-name">Name</Label><Input id="checkout-name" value={profile?.name ?? ""} readOnly disabled className="bg-muted" /></div>
+                  <div className="space-y-2"><Label htmlFor="checkout-email">Email</Label><Input id="checkout-email" value={profile?.email ?? ""} readOnly disabled className="bg-muted" /></div>
+                </div>
                 <div className="space-y-2">
                   <Label htmlFor="checkout-quantity">Quantity (whole kg)</Label>
                   <Input

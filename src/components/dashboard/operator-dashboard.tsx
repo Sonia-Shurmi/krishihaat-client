@@ -147,7 +147,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 export type OperatorView = "all" | "overview" | "add-batch" | "my-batches" | "profile";
 
 export function OperatorDashboard({ view = "all", focusBatchId }: { view?: OperatorView; focusBatchId?: string }) {
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const { success, error: showError } = useToast();
   const [overview, setOverview] = useState<OperatorOverview>(EMPTY_OVERVIEW);
   const [batches, setBatches] = useState<Batch[]>([]);
@@ -162,6 +162,7 @@ export function OperatorDashboard({ view = "all", focusBatchId }: { view?: Opera
   const [saving, setSaving] = useState(false);
   const [busyBatch, setBusyBatch] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState<string | null>(null);
   const [ordersByBatch, setOrdersByBatch] = useState<Record<string, BatchOrders>>({});
   const [loadingOrders, setLoadingOrders] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -233,6 +234,7 @@ export function OperatorDashboard({ view = "all", focusBatchId }: { view?: Opera
     try {
       await updateBatchStatus(batch._id, status);
       success(`Batch marked ${status}.`);
+      setConfirmCancel(null);
       setReloadKey((value) => value + 1);
     } catch (caught) {
       showError(caught instanceof Error ? caught.message : "Could not update batch status.");
@@ -282,12 +284,14 @@ export function OperatorDashboard({ view = "all", focusBatchId }: { view?: Opera
     try {
       const updated = await updateProfile({
         name: profile.name,
+        image: profile.image ?? "",
         phone: profile.phone,
         district: profile.district,
         address: profile.address,
         farmName: profile.farmName,
       });
       setProfile(updated);
+      await refresh();
       success("Farm profile updated.");
     } catch (caught) {
       showError(caught instanceof Error ? caught.message : "Could not update farm profile.");
@@ -340,14 +344,15 @@ export function OperatorDashboard({ view = "all", focusBatchId }: { view?: Opera
                   {verified && batch.status === "open" ? <>
                     <Button size="sm" variant="outline" onClick={() => { setEditingId(batch._id); setShowCreate(false); setDraft(draftForBatch(batch)); }}><PencilLine data-icon="inline-start" />Edit</Button>
                     <Button size="sm" variant="outline" disabled={busyBatch === batch._id} onClick={() => void changeBatchStatus(batch, "dispatched")}><Truck data-icon="inline-start" />Dispatch</Button>
-                    <Button size="sm" variant="outline" disabled={busyBatch === batch._id} onClick={() => void changeBatchStatus(batch, "cancelled")}><X data-icon="inline-start" />Cancel</Button>
+                    <Button size="sm" variant="outline" disabled={busyBatch === batch._id} onClick={() => setConfirmCancel(confirmCancel === batch._id ? null : batch._id)}><X data-icon="inline-start" />Cancel</Button>
                     <Button size="sm" variant="destructive" disabled={busyBatch === batch._id} onClick={() => setConfirmDelete(confirmDelete === batch._id ? null : batch._id)}><Trash2 data-icon="inline-start" />Delete</Button>
                   </> : null}
                   {verified && batch.status === "dispatched" ? <Button size="sm" disabled={busyBatch === batch._id} onClick={() => void changeBatchStatus(batch, "delivered")}><Check data-icon="inline-start" />Mark delivered</Button> : null}
                 </div>
               </div>
               {confirmDelete === batch._id ? <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm"><span className="mr-auto text-destructive">Delete this batch? Batches with paid/confirmed orders cannot be deleted.</span><Button size="sm" variant="outline" onClick={() => setConfirmDelete(null)}>Keep batch</Button><Button size="sm" variant="destructive" disabled={busyBatch === batch._id} onClick={() => void removeBatch(batch._id)}>Confirm delete</Button></div> : null}
-              {ordersByBatch[batch._id] ? <BatchOrderList data={ordersByBatch[batch._id]!} /> : null}
+              {confirmCancel === batch._id ? <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm"><span className="mr-auto text-amber-950">Cancel this batch? Active orders will be cancelled and paid buyers will be marked refund pending.</span><Button size="sm" variant="outline" onClick={() => setConfirmCancel(null)}>Keep batch</Button><Button size="sm" variant="destructive" disabled={busyBatch === batch._id} onClick={() => void changeBatchStatus(batch, "cancelled")}>Confirm cancel</Button></div> : null}
+               {ordersByBatch[batch._id] ? <BatchOrderList data={ordersByBatch[batch._id]!} /> : null}
             </CardContent>
           </Card>
         )) : view === "add-batch" ? null : focusBatchId ? <EmptyState title="Batch not found" description="This batch is not available or does not belong to your account." /> : <EmptyState title="No batches yet" description={verified ? "Create your first harvest batch to begin accepting pre-orders." : "Your batches will appear here after they are published."} />}
@@ -363,6 +368,7 @@ export function OperatorDashboard({ view = "all", focusBatchId }: { view?: Opera
         <Card className="mt-4 gap-0 border-border/70 bg-card/90 shadow-sm"><CardContent className="p-4 sm:p-5">
           <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => void saveProfile(event)}>
             <div className="space-y-2"><Label htmlFor="operator-name">Contact name</Label><Input id="operator-name" value={profile.name} onChange={(event) => setProfile({ ...profile, name: event.target.value })} minLength={2} maxLength={80} required /></div>
+            <div className="space-y-2"><Label htmlFor="operator-image">Photo URL</Label><Input id="operator-image" type="url" maxLength={500} value={profile.image ?? ""} onChange={(event) => setProfile({ ...profile, image: event.target.value })} placeholder="https://..." /></div>
             <div className="space-y-2"><Label htmlFor="operator-farm">Farm name</Label><Input id="operator-farm" value={profile.farmName ?? ""} onChange={(event) => setProfile({ ...profile, farmName: event.target.value })} maxLength={120} /></div>
             <div className="space-y-2"><Label htmlFor="operator-phone">Phone</Label><Input id="operator-phone" value={profile.phone ?? ""} onChange={(event) => setProfile({ ...profile, phone: event.target.value })} maxLength={30} /></div>
             <div className="space-y-2"><Label htmlFor="operator-district">District</Label><select id="operator-district" className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm" value={profile.district ?? ""} onChange={(event) => setProfile({ ...profile, district: event.target.value })}><option value="">Select district</option>{districtOptions.map((district) => <option key={district}>{district}</option>)}</select></div>

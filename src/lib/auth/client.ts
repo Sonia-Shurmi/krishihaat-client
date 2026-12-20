@@ -93,6 +93,21 @@ export class AuthRequestError extends Error {
   }
 }
 
+type JwtRefreshFlight = {
+  generation: number;
+  promise: Promise<string | null>;
+};
+
+let authGeneration = 0;
+let jwtRefreshFlight: JwtRefreshFlight | null = null;
+
+export const getAuthGeneration = (): number => authGeneration;
+
+const advanceAuthGeneration = (): void => {
+  authGeneration += 1;
+  jwtRefreshFlight = null;
+};
+
 const asString = (value: unknown): string => (typeof value === "string" ? value : "");
 const asOptionalString = (value: unknown): string | undefined =>
   typeof value === "string" && value.trim() ? value : undefined;
@@ -115,11 +130,11 @@ export const mapAuthUser = (raw: Record<string, unknown>): AuthUser => ({
 
 const parsePayload = async (response: Response): Promise<unknown> => {
   const text = await response.text();
-  if (!text) return null;
+  if (!text.trim()) return undefined;
   try {
     return JSON.parse(text);
   } catch {
-    return null;
+    return text;
   }
 };
 
@@ -135,6 +150,9 @@ const getErrorMessage = (payload: unknown, fallback: string): string => {
   }
   return fallback;
 };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
 
 const authFetch = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
   const headers = new Headers(init.headers);
@@ -166,10 +184,22 @@ const authFetch = async <T>(path: string, init: RequestInit = {}): Promise<T> =>
  * A `null` response means "no session", not an error.
  */
 export async function getSession(): Promise<AuthUser | null> {
-  const payload = await authFetch<AuthSessionResponse | null>("/api/auth/get-session", {
+  const payload = await authFetch<unknown>("/api/auth/get-session", {
     method: "GET",
   });
-  if (!payload?.user) return null;
+
+  if (payload === null) return null;
+  if (
+    !isRecord(payload) ||
+    !isRecord(payload.session) ||
+    !isRecord(payload.user) ||
+    typeof payload.user.id !== "string" ||
+    typeof payload.user.name !== "string" ||
+    typeof payload.user.email !== "string"
+  ) {
+    throw new AuthRequestError("The session endpoint returned an invalid response.", 502);
+  }
+
   return mapAuthUser(payload.user);
 }
 
@@ -177,19 +207,44 @@ export async function getSession(): Promise<AuthUser | null> {
  * Forces a new JWT from the BetterAuth session cookie and stores it locally.
  * This is the only client function that should issue the API access token.
  */
-export async function refreshJwtToken(): Promise<string | null> {
+const requestJwtToken = async (generation: number): Promise<string | null> => {
+  const ensureCurrentGeneration = (): void => {
+    if (generation !== authGeneration) {
+      throw new Error("Token refresh was superseded by a newer authentication action.");
+    }
+  };
+
+  let payload: unknown;
+
   try {
-    const payload = await authFetch<JwtTokenResponse>("/api/auth/token", { method: "GET" });
-    if (!payload || typeof payload.token !== "string" || !payload.token) {
+    payload = await authFetch<unknown>("/api/auth/token", { method: "GET" });
+  } catch (caught) {
+    ensureCurrentGeneration();
+    if (caught instanceof AuthRequestError && caught.status === 401) {
       clearStoredToken();
       return null;
     }
-    setStoredToken(payload.token);
-    return payload.token;
-  } catch {
-    clearStoredToken();
-    return null;
+    throw caught;
   }
+
+  ensureCurrentGeneration();
+  if (!isRecord(payload) || typeof payload.token !== "string" || !payload.token.trim()) {
+    throw new AuthRequestError("The token endpoint returned an invalid response.", 502);
+  }
+
+  setStoredToken(payload.token);
+  return payload.token;
+};
+
+export function refreshJwtToken(): Promise<string | null> {
+  const generation = authGeneration;
+  if (jwtRefreshFlight?.generation === generation) return jwtRefreshFlight.promise;
+
+  const promise = requestJwtToken(generation).finally(() => {
+    if (jwtRefreshFlight?.promise === promise) jwtRefreshFlight = null;
+  });
+  jwtRefreshFlight = { generation, promise };
+  return promise;
 }
 
 /**
@@ -201,12 +256,15 @@ export async function getJwtToken(): Promise<string | null> {
 }
 
 export async function signInEmail(input: SignInInput): Promise<AuthUser | null> {
+  advanceAuthGeneration();
+
   // The response's `token` is a BetterAuth session token, so we deliberately ignore it.
   await authFetch<SignInEmailResponse>("/api/auth/sign-in/email", {
     method: "POST",
     body: JSON.stringify(input),
   });
 
+  advanceAuthGeneration();
   const jwt = await refreshJwtToken();
   if (!jwt) {
     throw new AuthRequestError(
@@ -223,11 +281,13 @@ export async function signUpEmail(input: SignUpInput): Promise<AuthUser | null> 
     throw new AuthRequestError("Farm name is required for operator accounts.", 400);
   }
 
+  advanceAuthGeneration();
   await authFetch<SignUpEmailResponse>("/api/auth/sign-up/email", {
     method: "POST",
     body: JSON.stringify(input),
   });
 
+  advanceAuthGeneration();
   const jwt = await refreshJwtToken();
   if (!jwt) {
     throw new AuthRequestError(
@@ -240,12 +300,21 @@ export async function signUpEmail(input: SignUpInput): Promise<AuthUser | null> 
 }
 
 export async function signOut(input: SignOutInput = {}): Promise<void> {
+  advanceAuthGeneration();
+  let confirmed = false;
+
   try {
-    await authFetch<SignOutResponse>("/api/auth/sign-out", {
+    const payload = await authFetch<unknown>("/api/auth/sign-out", {
       method: "POST",
       body: JSON.stringify(input),
     });
+    if (!isRecord(payload) || payload.success !== true) {
+      throw new AuthRequestError("The sign-out endpoint did not confirm success.", 502);
+    }
+
+    confirmed = true;
   } finally {
-    clearStoredToken();
+    advanceAuthGeneration();
+    if (confirmed) clearStoredToken();
   }
 }

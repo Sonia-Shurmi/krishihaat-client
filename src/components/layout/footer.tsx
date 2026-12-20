@@ -4,14 +4,14 @@ import { Container } from "@/components/layout/container";
 import { Logo } from "@/components/layout/logo";
 
 const quickLinks = [
-  { href: "/harvests", label: "Browse Harvests" },
+  { href: "/batches", label: "Browse Harvests" },
   { href: "/how-it-works", label: "How It Works" },
   { href: "/about", label: "About KrishiHaat" },
   { href: "/register", label: "Create Account" },
 ];
 
 const supportLinks = [
-  { href: "/dashboard/buyer", label: "Buyer Dashboard" },
+  { href: "/dashboard/user", label: "Buyer Dashboard" },
   { href: "/dashboard/operator", label: "Operator Dashboard" },
   { href: "/login", label: "Login" },
 ];

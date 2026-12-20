@@ -1,34 +1,97 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { Menu, X, LogOut, LayoutDashboard, ShoppingBasket, Wheat } from "lucide-react";
+import { ChevronDown, LayoutDashboard, LogOut, Menu, ShoppingBasket, Wheat, X } from "lucide-react";
 import { Container } from "@/components/layout/container";
 import { Logo } from "@/components/layout/logo";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/components/providers/auth-provider";
+import { useToast } from "@/components/providers/toast-provider";
+import { getDashboardPath } from "@/lib/auth/redirects";
 import { cn } from "@/lib/utils";
+import { initials } from "@/lib/utils/format";
+import type { UserRole } from "@/types";
 
 const navLinks = [
   { href: "/", label: "Home" },
-  { href: "/harvests", label: "Harvests" },
+  { href: "/batches", label: "Harvests" },
   { href: "/how-it-works", label: "How It Works" },
   { href: "/about", label: "About" },
 ];
 
-const dashboardHref = (role?: string) => {
-  if (role === "admin") return "/dashboard/admin";
-  if (role === "operator") return "/dashboard/operator";
-  return "/dashboard/buyer";
+const roleLabel: Record<UserRole, string> = {
+  user: "Buyer",
+  operator: "Operator",
+  admin: "Admin",
 };
+
+const roleBadgeClass: Record<UserRole, string> = {
+  user: "border-primary/20 bg-primary/10 text-primary",
+  operator: "border-amber-200 bg-amber-100 text-amber-900",
+  admin: "border-stone-300 bg-stone-200 text-stone-800",
+};
+
+function ProfileAvatar({ name, image }: { name: string; image?: string | null }) {
+  const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
+  const showImage = Boolean(image && image !== brokenSrc);
+
+  return (
+    <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-xs font-semibold text-primary ring-1 ring-primary/15">
+      {showImage ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={image!}
+          alt={name || "User profile"}
+          referrerPolicy="no-referrer"
+          className="size-full object-cover"
+          onError={() => setBrokenSrc(image ?? null)}
+        />
+      ) : (
+        initials(name)
+      )}
+    </span>
+  );
+}
 
 export function Navbar() {
   const pathname = usePathname();
-  const { user, loading, signOut } = useAuth();
+  const router = useRouter();
+  const { user, loading, initialized, signOut } = useAuth();
+  const { success, error: showError } = useToast();
   const [open, setOpen] = useState(false);
 
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const showAuthenticatedMenu = initialized && !loading && Boolean(user);
+  const showGuestActions = initialized && !loading && !user;
+
+  const handleSignOut = async () => {
+    setOpen(false);
+    const wasOnDashboard = pathname.startsWith("/dashboard");
+
+    try {
+      await signOut();
+      success("Signed out successfully.");
+      if (wasOnDashboard) {
+        router.replace("/");
+      }
+    } catch (caught) {
+      const message =
+        caught instanceof Error && caught.message.trim()
+          ? caught.message
+          : "Could not sign out cleanly. Please try again.";
+      showError(message);
+    }
+  };
 
   return (
     <header className="sticky top-0 z-50 border-b border-border/70 bg-background/85 backdrop-blur-xl">
@@ -54,21 +117,48 @@ export function Navbar() {
         </div>
 
         <div className="hidden items-center gap-2 md:flex">
-          {!loading && user ? (
-            <>
-              <Button variant="ghost" nativeButton={false} render={<Link href={dashboardHref(user.role)} />}>
-                <LayoutDashboard data-icon="inline-start" />
-                Dashboard
-              </Button>
-              <div className="hidden max-w-[180px] truncate rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground lg:block">
-                {user.name || user.email}
-              </div>
-              <Button variant="outline" onClick={() => void signOut()}>
-                <LogOut data-icon="inline-start" />
-                Logout
-              </Button>
-            </>
-          ) : (
+          {showAuthenticatedMenu && user ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-card py-1 pl-1 pr-2.5 text-sm text-foreground transition-colors outline-none hover:bg-secondary/70 focus-visible:ring-3 focus-visible:ring-ring/50"
+                aria-label="Open account menu"
+              >
+                <ProfileAvatar name={user.name || user.email} image={user.image} />
+                <span className="hidden max-w-[140px] truncate text-xs font-medium lg:inline">
+                  {user.name || user.email}
+                </span>
+                <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" sideOffset={8} className="w-60 p-1.5">
+                <div className="px-2.5 py-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {user.name || "KrishiHaat User"}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className={cn("shrink-0 rounded-full px-2 py-0 text-[10px] font-semibold", roleBadgeClass[user.role])}
+                    >
+                      {roleLabel[user.role]}
+                    </Badge>
+                  </div>
+                </div>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem render={<Link href={getDashboardPath(user.role)} />}>
+                  <LayoutDashboard className="size-4" />
+                  Dashboard
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onClick={() => void handleSignOut()}>
+                  <LogOut className="size-4" />
+                  Logout
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : showGuestActions ? (
             <>
               <Button variant="ghost" nativeButton={false} render={<Link href="/login" />}>
                 Login
@@ -78,6 +168,8 @@ export function Navbar() {
                 Join KrishiHaat
               </Button>
             </>
+          ) : (
+            <div className="h-9 w-32 animate-pulse rounded-full bg-secondary/70" aria-hidden="true" />
           )}
         </div>
 
@@ -109,18 +201,33 @@ export function Navbar() {
               </Link>
             ))}
             <div className="mt-2 flex flex-col gap-2 border-t border-border/70 pt-3">
-              {!loading && user ? (
+              {showAuthenticatedMenu && user ? (
                 <>
-                  <Button variant="outline" nativeButton={false} render={<Link href={dashboardHref(user.role)} onClick={() => setOpen(false)} />}>
+                  <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-card px-3 py-2.5">
+                    <ProfileAvatar name={user.name || user.email} image={user.image} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {user.name || "KrishiHaat User"}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className={cn("shrink-0 rounded-full px-2 py-0 text-[10px] font-semibold", roleBadgeClass[user.role])}
+                    >
+                      {roleLabel[user.role]}
+                    </Badge>
+                  </div>
+                  <Button variant="outline" nativeButton={false} render={<Link href={getDashboardPath(user.role)} onClick={() => setOpen(false)} />}>
                     <LayoutDashboard data-icon="inline-start" />
                     Dashboard
                   </Button>
-                  <Button variant="ghost" onClick={() => { setOpen(false); void signOut(); }}>
+                  <Button variant="ghost" onClick={() => void handleSignOut()}>
                     <LogOut data-icon="inline-start" />
                     Logout
                   </Button>
                 </>
-              ) : (
+              ) : showGuestActions ? (
                 <>
                   <Button variant="outline" nativeButton={false} render={<Link href="/login" onClick={() => setOpen(false)} />}>
                     Login
@@ -130,6 +237,8 @@ export function Navbar() {
                     Create account
                   </Button>
                 </>
+              ) : (
+                <div className="h-10 w-full animate-pulse rounded-lg bg-secondary/70" aria-hidden="true" />
               )}
             </div>
           </Container>

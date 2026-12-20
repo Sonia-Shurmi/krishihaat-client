@@ -90,7 +90,7 @@ export function HomeContent() {
               Choose a crop, reserve a quantity, and follow the journey to your doorstep.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Button nativeButton={false} render={<Link href="/harvests" />} size="lg">
+              <Button nativeButton={false} render={<Link href="/batches" />} size="lg">
                 Browse open harvests
                 <ArrowRight data-icon="inline-end" />
               </Button>
@@ -124,7 +124,7 @@ export function HomeContent() {
                   <p className="mt-1 text-xs text-muted-foreground">Crop categories</p>
                 </div>
               </div>
-              <Button variant="outline" className="mt-6 w-full" nativeButton={false} render={<Link href="/harvests" />}>
+              <Button variant="outline" className="mt-6 w-full" nativeButton={false} render={<Link href="/batches" />}>
                 See all harvests
                 <ArrowRight data-icon="inline-end" />
               </Button>
@@ -143,7 +143,7 @@ export function HomeContent() {
                 These batches come directly from the public harvest API, so what you see reflects live availability.
               </p>
             </div>
-            <Button variant="ghost" nativeButton={false} render={<Link href="/harvests" />}>
+            <Button variant="ghost" nativeButton={false} render={<Link href="/batches" />}>
               View marketplace
               <ArrowRight data-icon="inline-end" />
             </Button>
@@ -158,7 +158,7 @@ export function HomeContent() {
               <EmptyState
                 title="No open harvests yet"
                 description="Operators have not published an open batch right now. Check back soon."
-                action={<Button nativeButton={false} render={<Link href="/harvests" />}>Open marketplace</Button>}
+                action={<Button nativeButton={false} render={<Link href="/batches" />}>Open marketplace</Button>}
               />
             ) : (
               <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -184,7 +184,7 @@ export function HomeContent() {
               </div>
             ) : (
               categories.map(([category, count]) => (
-                <Link key={category} href={`/harvests?category=${encodeURIComponent(category)}`}>
+                <Link key={category} href={`/batches?category=${encodeURIComponent(category)}`}>
                   <Card className="group h-full gap-0 border-border/70 bg-card/85 transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
                     <CardContent className="flex items-center justify-between p-5">
                       <div>

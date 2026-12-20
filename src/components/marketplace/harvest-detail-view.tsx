@@ -20,7 +20,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { HarvestImage } from "@/components/marketplace/harvest-image";
 import { useAuth } from "@/components/providers/auth-provider";
-import { useToast } from "@/components/providers/toast-provider";
 import { Container } from "@/components/layout/container";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
@@ -42,7 +41,6 @@ const initialState: DetailState = { loading: true, error: null, notFound: false,
 export function HarvestDetailView({ id }: { id: string }) {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { info } = useToast();
   const [state, setState] = useState<DetailState>(initialState);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -73,10 +71,10 @@ export function HarvestDetailView({ id }: { id: string }) {
   const handlePreorder = () => {
     if (authLoading) return;
     if (!user) {
-      router.push(`/login?next=${encodeURIComponent(`/harvests/${id}`)}`);
+      router.push(`/login?next=${encodeURIComponent(`/batches/${id}`)}`);
       return;
     }
-    info("Your session is ready. Checkout will open in the next release.");
+    router.push(`/checkout/${id}`);
   };
 
   if (state.loading) {
@@ -95,7 +93,7 @@ export function HarvestDetailView({ id }: { id: string }) {
             <EmptyState
               title="Harvest not found"
               description="This batch may have been removed or the link may be incorrect."
-              action={<Button nativeButton={false} render={<Link href="/harvests" />}>Browse harvests</Button>}
+              action={<Button nativeButton={false} render={<Link href="/batches" />}>Browse harvests</Button>}
             />
           ) : (
             <ErrorState message={state.error ?? "We could not load this harvest."} onRetry={() => setReloadKey((key) => key + 1)} />
@@ -121,7 +119,7 @@ export function HarvestDetailView({ id }: { id: string }) {
   return (
     <main>
       <Container className="py-8 sm:py-10">
-        <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/harvests" />} className="mb-5 -ml-2">
+        <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/batches" />} className="mb-5 -ml-2">
           <ArrowLeft data-icon="inline-start" />
           Back to harvests
         </Button>

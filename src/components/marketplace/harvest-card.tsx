@@ -23,7 +23,7 @@ export function HarvestCard({ batch }: { batch: Batch }) {
 
       <CardHeader className="gap-1 px-5 pt-5">
         <CardTitle className="text-lg leading-snug">
-          <Link href={`/harvests/${batch._id}`} className="transition-colors hover:text-primary">
+          <Link href={`/batches/${batch._id}`} className="transition-colors hover:text-primary">
             {batch.title}
           </Link>
         </CardTitle>
@@ -45,7 +45,7 @@ export function HarvestCard({ batch }: { batch: Batch }) {
             <p className="text-xs text-muted-foreground">Price per kg</p>
             <p className="font-serif text-xl font-semibold text-foreground">{formatBdt(batch.pricePerKg)}</p>
           </div>
-          <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={`/harvests/${batch._id}`} />}>
+          <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={`/batches/${batch._id}`} />}>
             View details
             <ArrowUpRight data-icon="inline-end" />
           </Button>

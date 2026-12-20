@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { Container } from "@/components/layout/container";
 import { Button } from "@/components/ui/button";
@@ -34,19 +34,24 @@ const isValidSort = (value: string | null): value is SortValue =>
   SORT_OPTIONS.some((option) => option.value === value);
 
 export function HarvestsView() {
+  const pathname = usePathname();
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const initialCategory = searchParams.get("category") ?? "";
-  const initialDistrict = searchParams.get("district") ?? "";
+  const currentQuery = searchParams.toString();
   const initialSearch = searchParams.get("search") ?? "";
-
-  const [searchInput, setSearchInput] = useState(initialSearch);
-  const [filters, setFilters] = useState<Filters>({
-    search: initialSearch,
-    category: CROP_CATEGORIES.includes(initialCategory as (typeof CROP_CATEGORIES)[number]) ? initialCategory : "",
-    district: BANGLADESH_DISTRICTS.includes(initialDistrict as (typeof BANGLADESH_DISTRICTS)[number]) ? initialDistrict : "",
-    sort: isValidSort(searchParams.get("sort")) ? (searchParams.get("sort") as SortValue) : "newest",
-    page: 1,
-  });
+  const filters = useMemo<Filters>(() => {
+    const params = new URLSearchParams(currentQuery);
+    const category = params.get("category") ?? "";
+    const district = params.get("district") ?? "";
+    const requestedPage = Number(params.get("page"));
+    return {
+      search: params.get("search") ?? "",
+      category: CROP_CATEGORIES.includes(category as (typeof CROP_CATEGORIES)[number]) ? category : "",
+      district: BANGLADESH_DISTRICTS.includes(district as (typeof BANGLADESH_DISTRICTS)[number]) ? district : "",
+      sort: isValidSort(params.get("sort")) ? (params.get("sort") as SortValue) : "newest",
+      page: Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1,
+    };
+  }, [currentQuery]);
   const [result, setResult] = useState<Paginated<Batch> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -81,17 +86,27 @@ export function HarvestsView() {
     return () => { active = false; };
   }, [filters, reloadKey]);
 
-  const patchFilters = (patch: Partial<Filters>) => {
-    setFilters((prev) => ({ ...prev, ...patch, page: 1 }));
+  const updateQuery = (patch: Partial<Filters>, resetPage = true) => {
+    const params = new URLSearchParams(currentQuery);
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === "" || value === undefined) params.delete(key);
+      else params.set(key, String(value));
+    }
+    if (resetPage && !("page" in patch)) params.delete("page");
+    const query = params.toString();
+    router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
 
   const resetFilters = () => {
-    setSearchInput("");
-    setFilters({ search: "", category: "", district: "", sort: "newest", page: 1 });
-    setReloadKey((key) => key + 1);
+    router.push(pathname, { scroll: false });
   };
 
   const activeFilterCount = [filters.search, filters.category, filters.district].filter(Boolean).length;
+  const pageNumbers = result
+    ? Array.from(new Set([1, filters.page - 1, filters.page, filters.page + 1, result.totalPages]))
+      .filter((page) => page >= 1 && page <= result.totalPages)
+      .sort((a, b) => a - b)
+    : [];
 
   return (
     <main>
@@ -116,14 +131,16 @@ export function HarvestsView() {
               className="mt-4 grid gap-3 md:grid-cols-[1.6fr_1fr_1fr_1fr_auto]"
               onSubmit={(event) => {
                 event.preventDefault();
-                patchFilters({ search: searchInput.trim() });
+                const formData = new FormData(event.currentTarget);
+                updateQuery({ search: String(formData.get("search") ?? "").trim() });
               }}
             >
               <div className="relative">
                 <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  value={searchInput}
-                  onChange={(event) => setSearchInput(event.target.value)}
+                  key={filters.search}
+                  name="search"
+                  defaultValue={initialSearch}
                   placeholder="Search crop or batch name"
                   className="h-10 pl-9"
                   aria-label="Search harvests"
@@ -132,7 +149,7 @@ export function HarvestsView() {
               <select
                 className={selectClass}
                 value={filters.category}
-                onChange={(event) => patchFilters({ category: event.target.value })}
+                onChange={(event) => updateQuery({ category: event.target.value })}
                 aria-label="Filter by crop category"
               >
                 <option value="">All categories</option>
@@ -141,7 +158,7 @@ export function HarvestsView() {
               <select
                 className={selectClass}
                 value={filters.district}
-                onChange={(event) => patchFilters({ district: event.target.value })}
+                onChange={(event) => updateQuery({ district: event.target.value })}
                 aria-label="Filter by district"
               >
                 <option value="">All districts</option>
@@ -150,7 +167,7 @@ export function HarvestsView() {
               <select
                 className={selectClass}
                 value={filters.sort}
-                onChange={(event) => patchFilters({ sort: event.target.value as SortValue })}
+                onChange={(event) => updateQuery({ sort: event.target.value as SortValue })}
                 aria-label="Sort harvests"
               >
                 {SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -197,18 +214,31 @@ export function HarvestsView() {
             <Button
               variant="outline"
               disabled={filters.page <= 1}
-              onClick={() => setFilters((prev) => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
+              onClick={() => updateQuery({ page: Math.max(1, filters.page - 1) }, false)}
             >
               <ChevronLeft data-icon="inline-start" />
               Previous
             </Button>
-            <span className="min-w-20 text-center text-sm text-muted-foreground">
-              {filters.page} / {result.totalPages}
-            </span>
+            <div className="flex items-center gap-1" aria-label="Pagination">
+              {pageNumbers.map((page, index) => (
+                <span key={page} className="flex items-center gap-1">
+                  {index > 0 && page - pageNumbers[index - 1]! > 1 ? <span className="px-1 text-muted-foreground" aria-hidden="true">…</span> : null}
+                  <Button
+                    variant={page === filters.page ? "default" : "outline"}
+                    size="sm"
+                    aria-current={page === filters.page ? "page" : undefined}
+                    aria-label={`Page ${page}`}
+                    onClick={() => updateQuery({ page }, false)}
+                  >
+                    {page}
+                  </Button>
+                </span>
+              ))}
+            </div>
             <Button
               variant="outline"
               disabled={filters.page >= result.totalPages}
-              onClick={() => setFilters((prev) => ({ ...prev, page: Math.min(result.totalPages, prev.page + 1) }))}
+              onClick={() => updateQuery({ page: Math.min(result.totalPages, filters.page + 1) }, false)}
             >
               Next
               <ChevronRight data-icon="inline-end" />

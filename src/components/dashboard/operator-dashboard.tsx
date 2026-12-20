@@ -28,7 +28,7 @@ import {
 } from "@/lib/api/dashboard";
 import { getActiveCrops } from "@/lib/api/marketplace";
 import { BANGLADESH_DISTRICTS } from "@/lib/constants";
-import { formatBdt, formatDate } from "@/lib/utils/format";
+import { formatBdt, formatDate, getBangladeshDateInputValue } from "@/lib/utils/format";
 import type { AuthUser, BatchStatus } from "@/types";
 import type { Batch, Crop } from "@/types/marketplace";
 
@@ -123,7 +123,7 @@ function BatchForm({
           <div className="space-y-2"><Label htmlFor="batch-crop">Crop</Label><select id="batch-crop" className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm" required value={draft.cropId} onChange={(event) => field("cropId", event.target.value)}><option value="">Select an active crop</option>{cropOptions.map((crop) => <option key={crop._id} value={crop._id}>{crop.name} · {crop.category}</option>)}</select></div>
           <div className="space-y-2"><Label htmlFor="batch-title">Batch title</Label><Input id="batch-title" minLength={4} maxLength={120} required value={draft.title} onChange={(event) => field("title", event.target.value)} /></div>
           <div className="space-y-2"><Label htmlFor="batch-district">Farm district</Label><select id="batch-district" className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm" required value={draft.district} onChange={(event) => field("district", event.target.value)}><option value="">Select district</option>{BANGLADESH_DISTRICTS.map((district) => <option key={district}>{district}</option>)}</select></div>
-          <div className="space-y-2"><Label htmlFor="batch-date">Harvest date</Label><Input id="batch-date" type="date" min={new Date().toISOString().slice(0, 10)} required value={draft.harvestDate} onChange={(event) => field("harvestDate", event.target.value)} /></div>
+          <div className="space-y-2"><Label htmlFor="batch-date">Harvest date</Label><Input id="batch-date" type="date" min={getBangladeshDateInputValue()} required value={draft.harvestDate} onChange={(event) => field("harvestDate", event.target.value)} /></div>
           <div className="space-y-2"><Label htmlFor="batch-total">Total quantity (kg)</Label><Input id="batch-total" type="number" min={1} step={1} required value={draft.totalKg} onChange={(event) => field("totalKg", event.target.value)} /></div>
           <div className="space-y-2"><Label htmlFor="batch-minimum">Minimum order (kg)</Label><Input id="batch-minimum" type="number" min={1} step={1} required value={draft.minOrderKg} onChange={(event) => field("minOrderKg", event.target.value)} /></div>
           <div className="space-y-2"><Label htmlFor="batch-price">Price per kg (BDT)</Label><Input id="batch-price" type="number" min={1} step="0.01" required value={draft.pricePerKg} onChange={(event) => field("pricePerKg", event.target.value)} /></div>

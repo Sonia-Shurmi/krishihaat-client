@@ -2,8 +2,7 @@
 import { DM_Sans, Fraunces } from "next/font/google";
 import "./globals.css";
 import { AppProviders } from "@/components/providers/app-providers";
-import { Navbar } from "@/components/layout/navbar";
-import { Footer } from "@/components/layout/footer";
+import { SiteChrome } from "@/components/layout/site-chrome";
 
 const bodyFont = DM_Sans({
   variable: "--font-body",
@@ -29,9 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${bodyFont.variable} ${displayFont.variable} h-full`}>
       <body className="min-h-full flex flex-col font-sans">
         <AppProviders>
-          <Navbar />
-          <div className="flex-1">{children}</div>
-          <Footer />
+          <SiteChrome>{children}</SiteChrome>
         </AppProviders>
       </body>
     </html>

@@ -33,6 +33,7 @@ function CheckoutForm({ id }: { id: string }) {
   const [deliveryDistrict, setDeliveryDistrict] = useState("");
   const [order, setOrder] = useState<Order | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [provider, setProvider] = useState<"sslcommerz" | "stripe">("sslcommerz");
 
   useEffect(() => {
     let active = true;
@@ -66,7 +67,7 @@ function CheckoutForm({ id }: { id: string }) {
     setSubmitting(true);
     setError(null);
     try {
-      const payment = await initiatePayment(targetOrder._id, "sslcommerz");
+      const payment = await initiatePayment(targetOrder._id, provider);
       redirectToPaymentGateway(payment.gatewayUrl, payment.provider);
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "Could not start secure checkout.";
@@ -200,9 +201,23 @@ function CheckoutForm({ id }: { id: string }) {
                     {BANGLADESH_DISTRICTS.map((district) => <option key={district}>{district}</option>)}
                   </select>
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="checkout-provider">Payment method</Label>
+                  <select
+                    id="checkout-provider"
+                    className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                    value={provider}
+                    onChange={(event) => setProvider(event.target.value as "sslcommerz" | "stripe")}
+                    disabled={submitting}
+                  >
+                    <option value="sslcommerz">SSLCommerz (Bangladesh)</option>
+                    <option value="stripe">Stripe (Card/International)</option>
+                  </select>
+                  <p className="text-xs text-muted-foreground">Choose your preferred secure payment provider. You will be redirected to the provider&apos;s page.</p>
+                </div>
                 <Button className="w-full" size="lg" type="submit" disabled={submitting || batch.status !== "open" || batch.availableKg <= 0}>
                   {submitting ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <LockKeyhole data-icon="inline-start" />}
-                  {submitting ? "Creating secure payment..." : "Continue to SSLCommerz"}
+                  {submitting ? "Creating secure payment..." : provider === "stripe" ? "Continue to Stripe" : "Continue to SSLCommerz"}
                 </Button>
               </form>
             ) : null}

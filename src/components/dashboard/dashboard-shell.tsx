@@ -2,14 +2,19 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 import {
   ArrowUpRight,
   LayoutDashboard,
   LogOut,
+  Menu,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
   Sprout,
   Users,
   Wallet,
+  X,
 } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -58,6 +63,8 @@ export function DashboardShell({ role, children }: { role: UserRole; children: R
   const router = useRouter();
   const { user, signOut } = useAuth();
   const { error: showError } = useToast();
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const logout = async () => {
     try {
@@ -68,11 +75,39 @@ export function DashboardShell({ role, children }: { role: UserRole; children: R
     }
   };
 
+  const nav = (mobile = false) => (
+    <nav aria-label="Dashboard" className={cn("space-y-1", mobile ? "block" : "hidden lg:block")}>
+      {linksByRole[role].map(({ href, label, icon: Icon }) => {
+        const overviewPath = getDashboardPath(role);
+        const active = href === overviewPath ? pathname === overviewPath : !href.includes("#") && pathname === href;
+        return (
+          <Link
+            key={href}
+            href={href}
+            onClick={() => setMobileOpen(false)}
+            title={collapsed && !mobile ? label : undefined}
+            className={cn(
+              "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+              active ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-background hover:text-foreground",
+              collapsed && !mobile && "justify-center px-2",
+            )}
+          >
+            <Icon className="size-4 shrink-0" />
+            {(!collapsed || mobile) && <span>{label}</span>}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+
   return (
     <div className="min-h-screen bg-muted/35">
       <header className="border-b border-border/70 bg-background">
         <div className="mx-auto flex min-h-16 max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-5">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-5">
+            <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open dashboard menu" onClick={() => setMobileOpen(true)}>
+              <Menu className="size-5" />
+            </Button>
             <Logo />
             <span className="hidden h-7 border-l border-border sm:block" />
             <div className="hidden min-w-0 sm:block">
@@ -98,28 +133,28 @@ export function DashboardShell({ role, children }: { role: UserRole; children: R
         </div>
       </header>
 
-      <div className="mx-auto grid max-w-[1600px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:px-8">
-        <nav aria-label="Dashboard" className="flex gap-2 overflow-x-auto lg:block lg:space-y-1">
-          {linksByRole[role].map(({ href, label, icon: Icon }) => {
-            const overviewPath = getDashboardPath(role);
-            const active = href === overviewPath
-              ? pathname === overviewPath
-              : !href.includes("#") && pathname === href;
-            return (
-              <Link
-                key={href}
-                href={href}
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors lg:flex",
-                  active ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-background hover:text-foreground",
-                )}
-              >
-                <Icon className="size-4" />
-                {label}
-              </Link>
-            );
-          })}
-        </nav>
+      {mobileOpen ? (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <button className="absolute inset-0 bg-black/35" aria-label="Close dashboard menu" onClick={() => setMobileOpen(false)} />
+          <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw] overflow-y-auto border-r border-border/70 bg-background p-4 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <p className="text-sm font-semibold text-foreground">{roleName[role]}</p>
+              <Button variant="ghost" size="icon" aria-label="Close menu" onClick={() => setMobileOpen(false)}><X className="size-4" /></Button>
+            </div>
+            {nav(true)}
+          </div>
+        </div>
+      ) : null}
+
+      <div className={cn("mx-auto grid max-w-[1600px] gap-6 px-4 py-6 sm:px-6 lg:px-8", collapsed ? "lg:grid-cols-[72px_minmax(0,1fr)]" : "lg:grid-cols-[220px_minmax(0,1fr)]")}>
+        <aside className="hidden lg:block">
+          <div className="mb-2 flex justify-end">
+            <Button variant="ghost" size="icon" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setCollapsed((v) => !v)}>
+              {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+            </Button>
+          </div>
+          {nav(false)}
+        </aside>
         <main className="min-w-0">{children}</main>
       </div>
     </div>

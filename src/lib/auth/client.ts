@@ -83,6 +83,13 @@ export type SignOutResponse = {
   redirect?: boolean;
 };
 
+export type SocialSignInInput = {
+  provider: "google";
+  callbackURL?: string;
+  errorCallbackURL?: string;
+  newUserCallbackURL?: string;
+};
+
 export class AuthRequestError extends Error {
   status: number;
 
@@ -253,6 +260,26 @@ export function refreshJwtToken(): Promise<string | null> {
  */
 export async function getJwtToken(): Promise<string | null> {
   return refreshJwtToken();
+}
+
+export async function signInWithSocial(input: SocialSignInInput): Promise<string> {
+  advanceAuthGeneration();
+
+  const payload = await authFetch<unknown>("/api/auth/sign-in/social", {
+    method: "POST",
+    body: JSON.stringify({
+      ...input,
+      // Keep the redirect inside this app. BetterAuth validates callback URLs.
+      callbackURL: input.callbackURL ?? "/dashboard",
+      errorCallbackURL: input.errorCallbackURL ?? "/login?error=oauth",
+    }),
+  });
+
+  if (!isRecord(payload) || typeof payload.url !== "string" || !payload.url.trim()) {
+    throw new AuthRequestError("Google sign-in is not available right now.", 502);
+  }
+
+  return payload.url;
 }
 
 export async function signInEmail(input: SignInInput): Promise<AuthUser | null> {

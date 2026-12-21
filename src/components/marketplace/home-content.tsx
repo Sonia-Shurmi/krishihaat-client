@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Leaf, ShieldCheck, Sprout, Truck } from "lucide-react";
+import { motion } from "framer-motion";
 import { Container } from "@/components/layout/container";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -77,7 +78,7 @@ export function HomeContent() {
       <section className="relative overflow-hidden border-b border-border/60">
         <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_12%_18%,color-mix(in_oklch,var(--harvest)_30%,transparent),transparent_34%),radial-gradient(circle_at_88%_10%,color-mix(in_oklch,var(--primary)_18%,transparent),transparent_28%),linear-gradient(180deg,color-mix(in_oklch,var(--secondary)_68%,white)_0%,var(--background)_100%)]" />
         <Container className="grid gap-10 py-16 sm:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
-          <div>
+          <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, ease: "easeOut" }}>
             <p className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-white/75 px-3 py-1 text-[11px] font-semibold tracking-[0.18em] text-primary uppercase">
               <Leaf className="size-3.5" />
               Farm-to-home harvest pre-orders
@@ -103,8 +104,9 @@ export function HomeContent() {
               <span className="inline-flex items-center gap-2"><Sprout className="size-4 text-primary" />Real batch stock</span>
               <span className="inline-flex items-center gap-2"><Truck className="size-4 text-primary" />Tracked fulfilment</span>
             </div>
-          </div>
+          </motion.div>
 
+          <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.55, delay: 0.1, ease: "easeOut" }}>
           <Card className="border-primary/10 bg-card/80 p-2 shadow-xl shadow-primary/5 backdrop-blur">
             <CardContent className="relative overflow-hidden rounded-2xl bg-[linear-gradient(145deg,color-mix(in_oklch,var(--primary)_14%,var(--card)),color-mix(in_oklch,var(--harvest)_16%,var(--card)))] p-6 sm:p-8">
               <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">Today&apos;s marketplace snapshot</p>
@@ -130,6 +132,7 @@ export function HomeContent() {
               </Button>
             </CardContent>
           </Card>
+          </motion.div>
         </Container>
       </section>
 
@@ -162,7 +165,17 @@ export function HomeContent() {
               />
             ) : (
               <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {state.batches.map((batch) => <HarvestCard key={batch._id} batch={batch} />)}
+                {state.batches.map((batch, index) => (
+                  <motion.div
+                    key={batch._id}
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, margin: "-40px" }}
+                    transition={{ duration: 0.35, delay: index * 0.06, ease: "easeOut" }}
+                  >
+                    <HarvestCard batch={batch} />
+                  </motion.div>
+                ))}
               </div>
             )}
           </div>

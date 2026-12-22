@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 const proxyOrigin = (
   process.env.API_PROXY_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
-  "https://krishihaat-server.vercel.app"
+  "https://krishihaat-server-pi.vercel.app"
 ).replace(/\/+$/, "");
 
 const excludedRequestHeaders = new Set([
@@ -29,13 +29,22 @@ async function proxy(request: NextRequest, path: string[]) {
   const body =
     request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
 
-  const response = await fetch(target, {
-    method: request.method,
-    headers,
-    body,
-    cache: "no-store",
-    redirect: "manual",
-  });
+  let response: Response;
+  try {
+    response = await fetch(target, {
+      method: request.method,
+      headers,
+      body,
+      cache: "no-store",
+      redirect: "manual",
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch {
+    return Response.json(
+      { success: false, message: "Backend request timed out. Please retry." },
+      { status: 502 },
+    );
+  }
 
   const responseHeaders = new Headers();
   response.headers.forEach((value, key) => {

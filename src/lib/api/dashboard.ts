@@ -174,3 +174,13 @@ export const askHarvestAssistant = (message: string, history: AssistantMessage[]
   );
 
 export type { Paginated };
+
+export const uploadImage = async (file: File) => {
+  const imageDataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Could not read the selected image file."));
+    reader.readAsDataURL(file);
+  });
+  return protectedApi.post<{ url: string; displayUrl: string }>("/api/uploads/image", { imageDataUrl });
+};

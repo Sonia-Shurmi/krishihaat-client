@@ -21,6 +21,7 @@ import {
   getAdminUsers,
   setOperatorVerification,
   updateCrop,
+  uploadImage,
   type AdminOverview,
   type PaymentRecord,
 } from "@/lib/api/dashboard";
@@ -64,6 +65,7 @@ export function AdminDashboard({ view = "all" }: { view?: AdminView }) {
   const [cropDraft, setCropDraft] = useState<CropDraft>(emptyCropDraft);
   const [editingCropId, setEditingCropId] = useState<string | null>(null);
   const [confirmCropDelete, setConfirmCropDelete] = useState<string | null>(null);
+  const [uploadingCropImage, setUploadingCropImage] = useState(false);
   const [confirmRejectUser, setConfirmRejectUser] = useState<string | null>(null);
   const [savingCrop, setSavingCrop] = useState(false);
   const [busyUser, setBusyUser] = useState<string | null>(null);
@@ -280,7 +282,12 @@ export function AdminDashboard({ view = "all" }: { view?: AdminView }) {
             <div className="space-y-2"><Label htmlFor="crop-name">Name</Label><Input id="crop-name" minLength={2} maxLength={80} required value={cropDraft.name} onChange={(event) => setCropDraft({ ...cropDraft, name: event.target.value })} /></div>
             <div className="space-y-2"><Label htmlFor="crop-category">Category</Label><select id="crop-category" className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm" value={cropDraft.category} onChange={(event) => setCropDraft({ ...cropDraft, category: event.target.value as Crop["category"] })}>{CROP_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></div>
             <div className="space-y-2"><Label htmlFor="crop-season">Season</Label><Input id="crop-season" minLength={2} maxLength={60} required value={cropDraft.season} onChange={(event) => setCropDraft({ ...cropDraft, season: event.target.value })} /></div>
-            <div className="space-y-2"><Label htmlFor="crop-image">Image URL</Label><Input id="crop-image" type="url" maxLength={500} value={cropDraft.image} onChange={(event) => setCropDraft({ ...cropDraft, image: event.target.value })} /></div>
+            <div className="space-y-2">
+              <Label htmlFor="crop-image">Crop image (ImgBB)</Label>
+              <Input id="crop-image-file" type="file" accept="image/*" disabled={uploadingCropImage} onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; setUploadingCropImage(true); try { const uploaded = await uploadImage(file); setCropDraft((prev) => ({ ...prev, image: uploaded.url })); success("Image uploaded."); } catch (caught) { showError(caught instanceof Error ? caught.message : "Could not upload image."); } finally { setUploadingCropImage(false); event.currentTarget.value = ""; } }} />
+              <Input id="crop-image" type="url" maxLength={500} value={cropDraft.image} onChange={(event) => setCropDraft({ ...cropDraft, image: event.target.value })} placeholder="or paste an image URL" />
+              <p className="text-xs text-muted-foreground">{uploadingCropImage ? "Uploading image..." : "Upload a crop image to ImgBB, or paste a URL."}</p>
+            </div>
             <div className="space-y-2 sm:col-span-2"><Label htmlFor="crop-description">Description</Label><textarea id="crop-description" className="min-h-20 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" minLength={10} maxLength={1000} required value={cropDraft.description} onChange={(event) => setCropDraft({ ...cropDraft, description: event.target.value })} /></div>
             <div className="flex flex-wrap gap-2 sm:col-span-2"><Button type="submit" disabled={savingCrop}>{savingCrop ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <Plus data-icon="inline-start" />}{editingCropId ? "Save crop" : "Add crop"}</Button>{editingCropId ? <Button type="button" variant="outline" onClick={() => { setEditingCropId(null); setCropDraft(emptyCropDraft); }}><X data-icon="inline-start" />Cancel</Button> : null}</div>
           </form>

@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useToast } from "@/components/providers/toast-provider";
-import { getMyProfile, updateProfile } from "@/lib/api/dashboard";
+import { getMyProfile, updateProfile, uploadImage } from "@/lib/api/dashboard";
 import { BANGLADESH_DISTRICTS } from "@/lib/constants";
 import type { AuthUser } from "@/types";
 
@@ -22,6 +22,7 @@ export function ProfileView() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -39,6 +40,19 @@ export function ProfileView() {
       active = false;
     };
   }, []);
+
+  const handleImageFile = async (file: File) => {
+    setUploadingImage(true);
+    try {
+      const uploaded = await uploadImage(file);
+      setProfile((prev) => (prev ? { ...prev, image: uploaded.url } : prev));
+      success("Image uploaded.");
+    } catch (caught) {
+      showError(caught instanceof Error ? caught.message : "Could not upload image.");
+    } finally {
+      setUploadingImage(false);
+    }
+  };
 
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -83,7 +97,12 @@ export function ProfileView() {
         <CardContent className="p-4 sm:p-6">
           <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => void save(event)}>
             <div className="space-y-2"><Label htmlFor="profile-name">Name</Label><Input id="profile-name" value={profile.name} onChange={(event) => setProfile({ ...profile, name: event.target.value })} minLength={2} maxLength={80} required /></div>
-            <div className="space-y-2"><Label htmlFor="profile-image">Photo URL</Label><Input id="profile-image" type="url" maxLength={500} value={profile.image ?? ""} onChange={(event) => setProfile({ ...profile, image: event.target.value })} placeholder="https://..." /></div>
+            <div className="space-y-2">
+              <Label htmlFor="profile-image">Photo (ImgBB)</Label>
+              <Input id="profile-image-file" type="file" accept="image/*" disabled={uploadingImage} onChange={(event) => { const file = event.target.files?.[0]; if (file) void handleImageFile(file); event.currentTarget.value = ""; }} />
+              <Input id="profile-image" type="url" maxLength={500} value={profile.image ?? ""} onChange={(event) => setProfile({ ...profile, image: event.target.value })} placeholder="or paste an image URL" />
+              <p className="text-xs text-muted-foreground">{uploadingImage ? "Uploading image..." : "Upload a photo to ImgBB, or paste a URL."}</p>
+            </div>
             <div className="space-y-2"><Label htmlFor="profile-email">Email</Label><Input id="profile-email" value={profile.email} readOnly disabled className="bg-muted" /></div>
             <div className="space-y-2"><Label htmlFor="profile-role">Role</Label><Input id="profile-role" value={user?.role ?? profile.role} readOnly disabled className="capitalize bg-muted" /></div>
             <div className="space-y-2"><Label htmlFor="profile-phone">Phone</Label><Input id="profile-phone" value={profile.phone ?? ""} onChange={(event) => setProfile({ ...profile, phone: event.target.value })} maxLength={30} /></div>

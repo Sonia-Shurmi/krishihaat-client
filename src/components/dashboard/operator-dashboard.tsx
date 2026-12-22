@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/components/providers/auth-provider";
+import { uploadImage } from "@/lib/api/dashboard";
 import { useToast } from "@/components/providers/toast-provider";
 import {
   createBatch,
@@ -115,6 +116,8 @@ function BatchForm({
     ? [{ _id: currentBatch.cropId, name: `${currentBatch.cropName} (currently linked)`, category: currentBatch.category }, ...crops]
     : crops;
   const field = <K extends keyof BatchDraft>(key: K, value: BatchDraft[K]) => setDraft({ ...draft, [key]: value });
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const { success, error: showError } = useToast();
   return (
     <Card className="gap-0 border-primary/20 bg-card shadow-sm">
       <CardContent className="p-4 sm:p-5">
@@ -128,10 +131,15 @@ function BatchForm({
           <div className="space-y-2"><Label htmlFor="batch-minimum">Minimum order (kg)</Label><Input id="batch-minimum" type="number" min={1} step={1} required value={draft.minOrderKg} onChange={(event) => field("minOrderKg", event.target.value)} /></div>
           <div className="space-y-2"><Label htmlFor="batch-price">Price per kg (BDT)</Label><Input id="batch-price" type="number" min={1} step="0.01" required value={draft.pricePerKg} onChange={(event) => field("pricePerKg", event.target.value)} /></div>
           <div className="space-y-2"><Label htmlFor="batch-delivery">Delivery charge (BDT)</Label><Input id="batch-delivery" type="number" min={0} step="0.01" required value={draft.deliveryCharge} onChange={(event) => field("deliveryCharge", event.target.value)} /></div>
-          <div className="space-y-2 sm:col-span-2"><Label htmlFor="batch-image">Image URL (optional)</Label><Input id="batch-image" type="url" maxLength={500} value={draft.image} onChange={(event) => field("image", event.target.value)} placeholder="https://..." /></div>
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="batch-image">Batch image (ImgBB)</Label>
+            <Input id="batch-image-file" type="file" accept="image/*" disabled={uploadingImage} onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; setUploadingImage(true); try { const uploaded = await uploadImage(file); field("image", uploaded.url); success("Image uploaded."); } catch (caught) { showError(caught instanceof Error ? caught.message : "Could not upload image."); } finally { setUploadingImage(false); event.currentTarget.value = ""; } }} />
+            <Input id="batch-image" type="url" maxLength={500} value={draft.image} onChange={(event) => field("image", event.target.value)} placeholder="or paste an image URL" />
+            <p className="text-xs text-muted-foreground">{uploadingImage ? "Uploading image..." : "Upload a batch image to ImgBB, or paste a URL."}</p>
+          </div>
           <div className="space-y-2 sm:col-span-2"><Label htmlFor="batch-description">Description</Label><textarea id="batch-description" className="min-h-24 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" minLength={10} maxLength={2000} required value={draft.description} onChange={(event) => field("description", event.target.value)} /></div>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
-            <Button type="submit" disabled={saving}>{saving ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <Check data-icon="inline-start" />}{saving ? "Saving..." : editing ? "Save changes" : "Publish batch"}</Button>
+            <Button type="submit" disabled={saving || uploadingImage}>{saving ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <Check data-icon="inline-start" />}{saving ? "Saving..." : editing ? "Save changes" : "Publish batch"}</Button>
             {onCancel ? <Button type="button" variant="outline" onClick={onCancel}><X data-icon="inline-start" />Cancel</Button> : null}
           </div>
         </form>
@@ -368,7 +376,11 @@ export function OperatorDashboard({ view = "all", focusBatchId }: { view?: Opera
         <Card className="mt-4 gap-0 border-border/70 bg-card/90 shadow-sm"><CardContent className="p-4 sm:p-5">
           <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => void saveProfile(event)}>
             <div className="space-y-2"><Label htmlFor="operator-name">Contact name</Label><Input id="operator-name" value={profile.name} onChange={(event) => setProfile({ ...profile, name: event.target.value })} minLength={2} maxLength={80} required /></div>
-            <div className="space-y-2"><Label htmlFor="operator-image">Photo URL</Label><Input id="operator-image" type="url" maxLength={500} value={profile.image ?? ""} onChange={(event) => setProfile({ ...profile, image: event.target.value })} placeholder="https://..." /></div>
+            <div className="space-y-2">
+              <Label htmlFor="operator-image">Photo (ImgBB)</Label>
+              <Input id="operator-image-file" type="file" accept="image/*" onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; try { const uploaded = await uploadImage(file); setProfile({ ...profile, image: uploaded.url }); success("Image uploaded."); } catch (caught) { showError(caught instanceof Error ? caught.message : "Could not upload image."); } finally { event.currentTarget.value = ""; } }} />
+              <Input id="operator-image" type="url" maxLength={500} value={profile.image ?? ""} onChange={(event) => setProfile({ ...profile, image: event.target.value })} placeholder="or paste an image URL" />
+            </div>
             <div className="space-y-2"><Label htmlFor="operator-farm">Farm name</Label><Input id="operator-farm" value={profile.farmName ?? ""} onChange={(event) => setProfile({ ...profile, farmName: event.target.value })} maxLength={120} /></div>
             <div className="space-y-2"><Label htmlFor="operator-phone">Phone</Label><Input id="operator-phone" value={profile.phone ?? ""} onChange={(event) => setProfile({ ...profile, phone: event.target.value })} maxLength={30} /></div>
             <div className="space-y-2"><Label htmlFor="operator-district">District</Label><select id="operator-district" className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm" value={profile.district ?? ""} onChange={(event) => setProfile({ ...profile, district: event.target.value })}><option value="">Select district</option>{districtOptions.map((district) => <option key={district}>{district}</option>)}</select></div>

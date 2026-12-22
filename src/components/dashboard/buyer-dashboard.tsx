@@ -12,6 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/components/providers/auth-provider";
+import { uploadImage } from "@/lib/api/dashboard";
 import { useToast } from "@/components/providers/toast-provider";
 import {
   askHarvestAssistant,
@@ -55,6 +56,7 @@ export function BuyerDashboard({ view = "all" }: { view?: BuyerView }) {
   const [profile, setProfile] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [savingProfile, setSavingProfile] = useState(false);
   const [busyOrder, setBusyOrder] = useState<string | null>(null);
@@ -255,7 +257,7 @@ export function BuyerDashboard({ view = "all" }: { view?: BuyerView }) {
             <CardContent className="p-4 sm:p-5">
               <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => void saveProfile(event)}>
                 <div className="space-y-2"><Label htmlFor="buyer-name">Name</Label><Input id="buyer-name" value={profile.name} onChange={(event) => setProfile({ ...profile, name: event.target.value })} minLength={2} maxLength={80} required /></div>
-                <div className="space-y-2"><Label htmlFor="buyer-image">Photo URL</Label><Input id="buyer-image" type="url" maxLength={500} value={profile.image ?? ""} onChange={(event) => setProfile({ ...profile, image: event.target.value })} placeholder="https://..." /></div>
+                <div className="space-y-2"><Label htmlFor="buyer-image">Photo (ImgBB)</Label><Input id="buyer-image-file" type="file" accept="image/*" disabled={uploadingPhoto} onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; setUploadingPhoto(true); try { const uploaded = await uploadImage(file); setProfile({ ...profile, image: uploaded.url }); success("Image uploaded."); } catch (caught) { showError(caught instanceof Error ? caught.message : "Could not upload image."); } finally { setUploadingPhoto(false); event.currentTarget.value = ""; } }} /><Input id="buyer-image" type="url" maxLength={500} value={profile.image ?? ""} onChange={(event) => setProfile({ ...profile, image: event.target.value })} placeholder="or paste an image URL" /><p className="text-xs text-muted-foreground">{uploadingPhoto ? "Uploading image..." : "Upload a photo to ImgBB, or paste a URL."}</p></div>
                 <div className="space-y-2"><Label htmlFor="buyer-phone">Phone</Label><Input id="buyer-phone" value={profile.phone ?? ""} onChange={(event) => setProfile({ ...profile, phone: event.target.value })} maxLength={30} /></div>
                 <div className="space-y-2"><Label htmlFor="buyer-district">District</Label><select id="buyer-district" className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm" value={profile.district ?? ""} onChange={(event) => setProfile({ ...profile, district: event.target.value })}><option value="">Select district</option>{BANGLADESH_DISTRICTS.map((district) => <option key={district}>{district}</option>)}</select></div>
                 <div className="space-y-2"><Label htmlFor="buyer-address">Address</Label><Input id="buyer-address" value={profile.address ?? ""} onChange={(event) => setProfile({ ...profile, address: event.target.value })} maxLength={300} /></div>
